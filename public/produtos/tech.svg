@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" role="img" aria-label="Fone de ouvido sem fio">
+  <rect width="600" height="600" fill="#F6F7F3"/>
+  <circle cx="470" cy="128" r="92" fill="#D7F56B" opacity="0.55"/>
+  <circle cx="134" cy="478" r="98" fill="#D7EFE6"/>
+  <path d="M160 330v-34c0-77 63-140 140-140s140 63 140 140v34" fill="none" stroke="#0E7C66" stroke-width="46" stroke-linecap="round"/>
+  <path d="M160 330v-34c0-77 63-140 140-140s140 63 140 140v34" fill="none" stroke="#0B1F1C" stroke-width="14" stroke-linecap="round" opacity="0.25"/>
+  <rect x="118" y="310" width="92" height="150" rx="40" fill="#0B1F1C"/>
+  <rect x="390" y="310" width="92" height="150" rx="40" fill="#0B1F1C"/>
+  <rect x="142" y="336" width="44" height="98" rx="22" fill="#D7F56B"/>
+  <rect x="414" y="336" width="44" height="98" rx="22" fill="#D7F56B"/>
+  <path d="M246 208c34-18 74-18 108 0" fill="none" stroke="#D7F56B" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="210" cy="286" r="12" fill="#0E7C66"/>
+  <circle cx="390" cy="286" r="12" fill="#0E7C66"/>
+  <path d="M300 460v34" stroke="#0B1F1C" stroke-width="10" stroke-linecap="round" opacity="0.25"/>
+  <circle cx="300" cy="510" r="14" fill="#0E7C66"/>
+</svg>

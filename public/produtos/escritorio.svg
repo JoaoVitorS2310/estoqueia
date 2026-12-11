@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" role="img" aria-label="Grampeador de mesa sobre folhas de papel">
+  <rect width="600" height="600" fill="#F6F7F3"/>
+  <circle cx="466" cy="136" r="90" fill="#D7F56B" opacity="0.5"/>
+  <circle cx="126" cy="470" r="102" fill="#D7EFE6"/>
+  <rect x="128" y="386" width="344" height="92" rx="16" fill="#FFFFFF" stroke="#0B1F1C" stroke-opacity="0.2" stroke-width="6" transform="rotate(-3 300 432)"/>
+  <path d="M168 434c0-16 13-29 29-29h228c16 0 29 13 29 29v20c0 16-13 29-29 29H197c-16 0-29-13-29-29v-20z" fill="#0B1F1C"/>
+  <path d="M190 400c10-44 42-74 88-86l102-26c24-6 48 8 54 32l8 32c6 24-8 48-32 54l-102 26c-46 12-92-2-118-32z" fill="#0E7C66"/>
+  <path d="M214 386c12-28 34-46 66-54l94-24c14-4 28 5 32 19l6 24c4 14-5 28-19 32l-94 24c-32 8-62 2-85-21z" fill="#0B6A57" opacity="0.55"/>
+  <circle cx="246" cy="374" r="16" fill="#D7F56B"/>
+  <circle cx="246" cy="374" r="6" fill="#0B1F1C"/>
+  <rect x="352" y="316" width="86" height="14" rx="7" fill="#D7F56B" transform="rotate(-14 352 316)"/>
+  <rect x="360" y="344" width="72" height="12" rx="6" fill="#D7F56B" opacity="0.6" transform="rotate(-14 360 344)"/>
+  <path d="M196 456h132" stroke="#F6F7F3" stroke-width="8" stroke-linecap="round" opacity="0.35"/>
+  <path d="M356 456h58" stroke="#F6F7F3" stroke-width="8" stroke-linecap="round" opacity="0.35"/>
+</svg>

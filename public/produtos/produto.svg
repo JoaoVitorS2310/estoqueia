@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 600" role="img" aria-label="Caixa de produto genérica">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#eef3e8"/>
+      <stop offset="1" stop-color="#dde7d5"/>
+    </linearGradient>
+  </defs>
+  <rect width="600" height="600" fill="url(#bg)"/>
+  <circle cx="470" cy="120" r="110" fill="#d7f56b" opacity=".35"/>
+  <ellipse cx="300" cy="510" rx="160" ry="22" fill="#0b1f1c" opacity=".10"/>
+  <path d="M150 210l150-64 150 64v210l-150 66-150-66z" fill="#0e7c66"/>
+  <path d="M150 210l150 66 150-66-150-64z" fill="#45a68d"/>
+  <path d="M300 276v210l150-66V210z" fill="#0a5749"/>
+  <rect x="220" y="306" width="160" height="96" rx="10" fill="#f6f7f3" opacity=".92"/>
+  <path d="M250 338h100M250 362h72" stroke="#a9bcae" stroke-width="12" stroke-linecap="round"/>
+</svg>

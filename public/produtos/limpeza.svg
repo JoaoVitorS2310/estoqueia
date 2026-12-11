@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600" role="img" aria-label="Frasco de produto de limpeza com gatilho">
+  <rect width="600" height="600" fill="#F6F7F3"/>
+  <circle cx="462" cy="138" r="90" fill="#D7F56B" opacity="0.5"/>
+  <circle cx="132" cy="474" r="104" fill="#D7EFE6"/>
+  <path d="M246 272c0-14 11-25 25-25h96c14 0 25 11 25 25v206c0 30-24 54-54 54h-38c-30 0-54-24-54-54V272z" fill="#0E7C66"/>
+  <path d="M246 372h146v106c0 30-24 54-54 54h-38c-30 0-54-24-54-54V372z" fill="#0B6A57"/>
+  <rect x="272" y="228" width="72" height="26" rx="8" fill="#0B1F1C"/>
+  <path d="M272 240h-58c-16 0-28 12-28 28v18h34l52-24v-22z" fill="#0B1F1C"/>
+  <path d="M186 286l-32 14v-40l32 12v14z" fill="#0B1F1C"/>
+  <circle cx="140" cy="270" r="7" fill="#D7F56B"/>
+  <circle cx="112" cy="248" r="5" fill="#D7F56B"/>
+  <circle cx="108" cy="292" r="4" fill="#D7F56B"/>
+  <circle cx="136" cy="316" r="5" fill="#D7F56B"/>
+  <rect x="266" y="392" width="106" height="86" rx="14" fill="#F6F7F3"/>
+  <path d="M288 434c10-20 24-20 34 0s24 20 34 0" fill="none" stroke="#0E7C66" stroke-width="8" stroke-linecap="round"/>
+  <path d="M288 456h68" stroke="#0E7C66" stroke-width="8" stroke-linecap="round" opacity="0.4"/>
+  <rect x="330" y="256" width="26" height="52" rx="12" fill="#D7F56B"/>
+</svg>

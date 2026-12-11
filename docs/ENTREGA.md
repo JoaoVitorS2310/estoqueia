@@ -1,0 +1,86 @@
+# Estoqueia — entrega final
+
+Data: 11/12/2026 · Autor: CEO (orquestração) · Projeto: `D:\OpenCode\estoqueia`
+
+Este documento consolida o que foi entregue, como rodar, o que foi testado, o que ficou pendente e o parecer final. Ele não substitui os relatórios independentes:
+
+- [`docs/QA-RETEST.md`](QA-RETEST.md) — reteste dos 20 achados do QA.
+- [`docs/QA-REPORT.md`](QA-REPORT.md) — primeira rodada de QA (histórico e evidências).
+- [`docs/SECURITY-REPORT.md`](SECURITY-REPORT.md) — revisão de segurança e adendo pós-correção.
+- [`docs/DEPLOY.md`](DEPLOY.md) — publicação na Vercel, domínio, backup e rollback.
+- [`docs/PLAN.md`](PLAN.md) — escopo, gates e critérios de aceite.
+- [`docs/DESIGN.md`](DESIGN.md) — identidade visual e design system.
+
+## 1. O que foi entregue
+
+SaaS **Estoqueia**: gestão de estoque multiempresa em pt-BR, mobile-first, pronta para publicar na Vercel.
+
+| Área | Entrega |
+|---|---|
+| Fundação | Next.js 15.5 (App Router), React 19, TypeScript, Tailwind v4, componentes shadcn/ui sobre Radix, Zod |
+| Autenticação | Login, cadastro, recuperação/redefinição de senha, convite por link/e-mail e aceite vinculado ao e-mail |
+| Multiempresa | Empresa + papéis Admin/Operador, RLS em todas as tabelas, Storage isolado por empresa |
+| Dashboard | Valor em estoque, itens abaixo do mínimo, entradas/saídas, giro por produto, categorias |
+| Landing page | Revelações progressivas no scroll, barra de progresso de leitura, preview da dashboard que se monta sozinho na entrada, faixa de benefícios em loop infinito, flutuar suave e respeito a `prefers-reduced-motion`; conteúdo visível sem JS |
+| Produtos | CRUD, foto principal + galeria, SKU/EAN, categoria, unidade, custo/preço/margem, validade, histórico, exclusão lógica |
+| Movimentações | Entrada, saída, ajuste, perda e devolução com saldo anterior/posterior, filtros e exportação |
+| Importação | CSV, XLSX, JSON e planilha compartilhada; mapeamento de colunas, validação linha a linha, duplicados (atualizar/somar/ignorar), relatório de erros |
+| Nota fiscal por foto | Extração com Google Gemini no servidor, revisão humana obrigatória com **validade por item**, **busca automática de foto dos produtos** (provedor configurado ou ilustração local) e atualização de estoque somente após confirmação |
+| Configurações | Dados da empresa, alertas, categorias, depósitos opcionais, exportação CSV/PDF/JSON, exclusão de conta (LGPD) |
+| PWA | Instalável, manifest, ícones, service worker com cache versionado e página offline estática |
+| Qualidade | Typecheck e build verdes, 18 rotas auditadas com axe sem violações, smoke E2E de 15 fluxos |
+
+## 2. Como rodar
+
+```bash
+cd D:\OpenCode\estoqueia
+npm install
+npm run dev      # http://localhost:3000
+npm run build && npm start   # produção local
+```
+
+**Modo demonstração** (sem credenciais): clique em “Entrar na demonstração” na landing ou use `demo@estoqueia.com.br` / `estoqueia123`. Os dados ficam no `localStorage` do navegador, com seed de 16 produtos, 2 notas e movimentações.
+
+**Modo produção** (Supabase): copie `.env.example` para `.env.local` e preencha `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL` e `GEMINI_API_KEY`. Aplique as migrations em `supabase/migrations/` na ordem numérica. O passo a passo completo está em `docs/DEPLOY.md`.
+
+## 3. O que foi testado (e como)
+
+- **Build/typecheck:** `npm run typecheck` limpo e `npm run build` verde no commit final.
+- **E2E (Playwright + Edge, 1440×900 e 390×844):** landing, login demo, dashboard, catálogo com busca, detalhe, criação de produto, saída, importação CSV, produto importado, configurações, convite de equipe, notas, nota por foto, páginas públicas e navegação mobile — 15/15 com zero erros de console.
+- **Acessibilidade:** axe-core (wcag2a, wcag2aa, wcag21a, wcag21aa, wcag22aa e best-practice) em 18 rotas — **0 violações**. Inclui contraste, landmarks, skip link com foco em `main#conteudo`, hierarquia de headings, `th` de ações e nome acessível do menu da conta; 0 também no diálogo de restauração.
+- **Integridade de estoque:** nota confirmada duas vezes é bloqueada com mensagem clara; importação com SKU existente e EAN diferente é tratada como duplicada e, na estratégia “Somar”, não altera nome/preço/EAN/categoria/unidade; sinais negativos viram erro de linha; nota sem CNPJ seguida de nota com CNPJ não escapa da deduplicação; advisory lock fecha a corrida de duas confirmações simultâneas.
+- **Importação:** CSV, XLSX e JSON; reimportação sem duplicar produto; categoria duplicada bloqueada; teto de 8 MB e 5.000 linhas por arquivo.
+- **Notas:** nota de exemplo (saldo +51, 4 movimentações), nota com foto anexada e nota que cria produto novo com foto e histórico; 4 campos de validade na revisão e fotos preenchidas automaticamente.
+- **Landing:** 32 blocos com reveal no scroll (4 visíveis no topo → 32 no fim), barra de progresso 0→100%, `reduced-motion` e sem JS com todo o conteúdo visível; axe 0 violações.
+- **Exclusão lógica:** produto sai do catálogo, mantém 6 movimentações no histórico.
+- **Demonstração:** botão “Restaurar demonstração” (Configurações → Conta) volta ao seed e remove dados de teste.
+- **Responsivo:** sem rolagem horizontal real em 360, 390, 640, 768, 769, 820, 1024, 1280 e 1440 px nas 9 rotas do app; `documentElement.scrollWidth` igual à viewport no catálogo (F-01 corrigida).
+- **PWA/offline:** manifest válido, service worker v3 e fallback “Sem conexão” com o servidor desligado; `/offline` abre sem JavaScript.
+- **SEO:** `robots.txt` e `sitemap.xml` sem rotas privadas; painel com `noindex`; canonical e Open Graph nas páginas públicas; 404 real para IDs inválidos.
+- **Performance (local, mobile 390×844):** LCP 0,95 s na landing, 0,56 s no login, 0,25 s no dashboard; CLS 0 nas páginas públicas.
+
+## 4. O que não foi possível testar
+
+| Item | Motivo | Como fechar |
+|---|---|---|
+| RLS, RPCs e Storage reais | Sem projeto Supabase/credenciais | Aplicar migrations em staging e rodar o roteiro de dois tenants (`docs/PLAN.md` §7.5) |
+| IA real (Gemini) | Sem chave | Configurar `GEMINI_API_KEY` e repetir nota por foto em staging |
+| E-mail transacional | Sem provedor | Configurar Resend/SMTP e testar convite e recuperação |
+| Câmera física e leitores de tela | Sem dispositivos iOS/Android e NVDA/VoiceOver | Teste manual em aparelho real na homologação |
+| Lighthouse autenticado | App protegido por login | Rodar com sessão em staging |
+
+## 5. Pendências e riscos aceitos
+
+- Credenciais de Supabase e Gemini, migrations aplicadas e SMTP são pré-requisitos de publicação.
+- Revisão jurídica de termos e política de privacidade pendente (LGPD).
+- **F-02 (baixo):** `/produtos/:id` e `/notas/:id` com UUID válido inexistente mostram “não encontrado” com status 200 (o demo não consulta o servidor). IDs fora do formato retornam 404 real. Corrigir em produção com consulta ao Supabase no servidor.
+- **SEC-03 (média):** CSP ainda não aplicada; depende dos domínios finais (Supabase, Gemini, Vercel) e deve entrar junto do deploy.
+- **SEC-29..33 (baixas):** normalização de número de nota, lost update em `sum`, teto de importação (já aplicado no cliente: 8 MB / 5.000 linhas) e detalhes de `generate_sku`. Registrados no §8 de `docs/SECURITY-REPORT.md`.
+- `xlsx@0.18.5` mantido com advisories altos sem correção disponível; a importação limita tamanho, valida linha a linha e não executa macros.
+- App autenticado tem CLS de ~0,33 na primeira carga (boot do shell cliente). Páginas públicas ficam em 0. Melhoria futura: renderizar o shell no servidor.
+
+## 6. Parecer final
+
+**APROVADO para o modo demonstração e para seguir ao staging.** O QA independente fechou 19 dos 20 achados (um parcial, BUG-06/F-02) e apontou duas ressalvas: a **F-01** (scroll horizontal no catálogo) foi corrigida na raiz e revalidada em 640/768/769/820/1024 px; a **F-02** (soft 404 para UUID inexistente) permanece como limitação conhecida de baixo impacto. A Segurança revalidou o código final como **APROVADO COM RESSALVAS**: zero achados críticos ou altos, com CSP e itens baixos documentados para o deploy. Build final `zRqp-OCRfR9qPUlvla3co`, typecheck limpo, 15/15 fluxos E2E, axe com 0 violações em 18 rotas.
+
+**Go-live em produção: pendente de staging**, condicionado a credenciais reais, migrations, teste de dois tenants, Gemini/SMTP, Lighthouse autenticado, CSP e revisão jurídica — exatamente os portões de `docs/DEPLOY.md`.
