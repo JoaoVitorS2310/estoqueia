@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -70,6 +71,7 @@ export function MovementDialog({
   const { client, refresh } = useApp();
   const [selectedId, setSelectedId] = useState<string | null>(initialProductId ?? null);
   const [productQuery, setProductQuery] = useState("");
+  const [customerId, setCustomerId] = useState("");
   const [scannerOpen, setScannerOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const openerRef = useRef<HTMLElement | null>(null);
@@ -110,6 +112,7 @@ export function MovementDialog({
     });
     setSelectedId(initialProductId ?? null);
     setProductQuery("");
+    setCustomerId("");
   }, [open, initialProductId, initialType, reset, defaultWarehouse, data.products]);
 
   const selected = data.products.find((product) => product.id === selectedId);
@@ -165,6 +168,7 @@ export function MovementDialog({
         reason: values.reason?.trim() || undefined,
         warehouseId: values.warehouseId || null,
         unitCost: values.unitCost ? Number(values.unitCost) : null,
+        customerId: values.type === "saida" ? customerId || null : null,
       });
       await refresh();
       const newStock =
@@ -242,6 +246,22 @@ export function MovementDialog({
                   {MOVEMENT_TYPES.find((option) => option.value === type)?.description}
                 </p>
               </div>
+
+              {type === "saida" ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <Label htmlFor="movement-customer" optional>Cliente desta venda</Label>
+                    <Link href="/clientes?novo=1" className="text-[10px] font-semibold text-brand-700 hover:underline">Cadastrar cliente</Link>
+                  </div>
+                  <Select id="movement-customer" value={customerId} onChange={(event) => setCustomerId(event.target.value)}>
+                    <option value="">Sem cliente vinculado</option>
+                    {data.customers.map((customer) => (
+                      <option key={customer.id} value={customer.id}>{customer.name}</option>
+                    ))}
+                  </Select>
+                  <p className="text-[10px] text-muted-foreground">Ao vincular, a compra entra no histórico do cliente.</p>
+                </div>
+              ) : null}
 
               <div className="space-y-2">
                 <div className="flex items-center justify-between">

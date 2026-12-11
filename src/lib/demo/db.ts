@@ -26,6 +26,7 @@ export function readDemoDb(): DemoDb {
       window.localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(seeded));
       return seeded;
     }
+    if (!Array.isArray(parsed.customers)) parsed.customers = [];
     return parsed;
   } catch {
     return createSeedDatabase();

@@ -48,6 +48,7 @@ const NAV = [
     items: [
       { href: "/produtos", label: "Produtos", icon: Package },
       { href: "/movimentacoes", label: "Movimentações", icon: ArrowLeftRight },
+      { href: "/clientes", label: "Clientes", icon: Users },
       { href: "/notas", label: "Notas fiscais", icon: ReceiptText },
     ],
   },

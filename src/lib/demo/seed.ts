@@ -2,6 +2,7 @@ import type {
   Category,
   Company,
   CompanySettings,
+  Customer,
   Invite,
   Invoice,
   InvoiceItem,
@@ -26,6 +27,7 @@ export type DemoDb = {
   warehouses: Warehouse[];
   products: Product[];
   movements: Movement[];
+  customers: Customer[];
   invoices: Invoice[];
   invoiceItems: InvoiceItem[];
   settings: CompanySettings;
@@ -603,6 +605,7 @@ export function createSeedDatabase(): DemoDb {
     warehouses,
     products,
     movements,
+    customers: [],
     invoices,
     invoiceItems,
     settings,

@@ -24,6 +24,7 @@ SaaS **Estoqueia**: gestão de estoque multiempresa em pt-BR, mobile-first, pron
 | Landing page | Revelações progressivas no scroll, barra de progresso de leitura, preview da dashboard que se monta sozinho na entrada, faixa de benefícios em loop infinito, flutuar suave e respeito a `prefers-reduced-motion`; conteúdo visível sem JS |
 | Produtos | CRUD, foto principal + galeria, SKU/EAN, categoria, unidade, custo/preço/margem, validade, histórico, exclusão lógica |
 | Movimentações | Entrada, saída, ajuste, perda e devolução com saldo anterior/posterior, filtros e exportação |
+| Clientes | Cadastro por empresa com CPF/CNPJ, telefone e e-mail; importação CSV/XLSX/JSON com mapeamento de colunas; histórico completo de compras por cliente (saídas vinculadas) |
 | Importação | CSV, XLSX, JSON e planilha compartilhada; mapeamento de colunas, validação linha a linha, duplicados (atualizar/somar/ignorar), relatório de erros |
 | Nota fiscal por foto | Extração com Google Gemini no servidor, revisão humana obrigatória com **validade por item**, **busca automática de foto dos produtos** (provedor configurado ou ilustração local), **até 8 páginas/fotos por nota** lidas juntas e consolidadas sem duplicar itens, e atualização de estoque somente após confirmação |
 | Configurações | Dados da empresa, alertas, categorias, depósitos opcionais, exportação CSV/PDF/JSON, exclusão de conta (LGPD) |
@@ -53,6 +54,7 @@ npm run build && npm start   # produção local
 - **Notas:** nota de exemplo (saldo +51, 4 movimentações), nota com foto anexada e nota que cria produto novo com foto e histórico; 4 campos de validade na revisão e fotos preenchidas automaticamente.
 - **Landing:** 32 blocos com reveal no scroll (4 visíveis no topo → 32 no fim), barra de progresso 0→100%, `reduced-motion` e sem JS com todo o conteúdo visível; axe 0 violações.
 - **Exclusão lógica:** produto sai do catálogo, mantém 6 movimentações no histórico.
+- **Clientes:** cadastro manual e importação de 2 clientes via CSV com mapeamento de colunas; saída vinculada a cliente aparece no histórico dele (1 compra, total, produtos mais comprados); axe 0 nas 3 telas; sem overflow em 360/390 px.
 - **Demonstração:** botão “Restaurar demonstração” (Configurações → Conta) volta ao seed e remove dados de teste.
 - **Responsivo:** sem rolagem horizontal real em 360, 390, 640, 768, 769, 820, 1024, 1280 e 1440 px nas 9 rotas do app; `documentElement.scrollWidth` igual à viewport no catálogo (F-01 corrigida).
 - **Celular (varredura final):** 320/360/390/430 px em 17 rotas — **0 overflow**, **0 imagens quebradas**, **0 erros de console**; gráficos renderizam em 246–316 px (dashboard) e 246 px (histórico do produto); stepper de importação e faixa da landing rolam dentro de seus contêineres; diálogos têm rolagem interna e botões acessíveis. Corrigido o cartão de produto no mobile: a miniatura era um elemento `inline` e o `<img>` esticava para 250 px, espremendo nome, badge e preço — agora é `block` com largura fixa.

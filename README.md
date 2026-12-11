@@ -21,6 +21,7 @@ Este repositório contém o MVP em Next.js (App Router), pronto para avaliação
 - **Dashboard** com valor em estoque, itens abaixo do mínimo, entradas/saídas e produtos com mais giro.
 - **Produtos** com SKU, código de barras, categoria, unidade, custo, preço, validade, foto e histórico de saldo.
 - **Movimentações** de entrada, saída, ajuste, perda e devolução, com saldo anterior e posterior.
+- **Clientes** com cadastro por empresa, importação CSV/XLSX/JSON com mapeamento de colunas e histórico completo de compras por cliente (saídas vinculadas).
 - **Importação** de CSV, XLSX, JSON ou planilha compartilhada, com mapeamento de colunas, prévia, estratégia para duplicados e relatório de erros.
 - **Nota fiscal por foto** com extração por IA, revisão humana e atualização de estoque somente após confirmação.
 - **Equipe** com papéis de Admin e Operador, convite por link/e-mail e aceite vinculado ao e-mail convidado.

@@ -6,6 +6,7 @@ const PROTECTED = [
   "/dashboard",
   "/produtos",
   "/movimentacoes",
+  "/clientes",
   "/importar",
   "/notas",
   "/configuracoes",

@@ -1,6 +1,8 @@
 import type {
   Category,
   CompanySettings,
+  Customer,
+  CustomerInput,
   DuplicateStrategy,
   ImportCommitResult,
   Invite,
@@ -113,6 +115,8 @@ function mapMovement(row: Row): Movement {
     reason: row.reason ? String(row.reason) : null,
     invoiceId: row.invoice_id ? String(row.invoice_id) : null,
     invoiceNumber: invoice?.number ? String(invoice.number) : null,
+    customerId: row.customer_id ? String(row.customer_id) : null,
+    customerName: (row.customers as Row | null)?.name ? String((row.customers as Row).name) : null,
     userId: row.user_id ? String(row.user_id) : "",
     userName: String(user?.full_name ?? "Usuário"),
     createdAt: String(row.created_at),
@@ -265,6 +269,7 @@ export class SupabaseDataClient implements DataClient {
       invoicesRes,
       invoiceItemsRes,
       settingsRes,
+      customersRes,
       invitesRes,
     ] = await Promise.all([
       client.from("memberships").select("*").eq("company_id", companyId),
@@ -280,7 +285,7 @@ export class SupabaseDataClient implements DataClient {
       client.from("product_images").select("*").eq("company_id", companyId),
       client
         .from("stock_movements")
-        .select("*, products(name), users(full_name), invoices(number), warehouses(name)")
+        .select("*, products(name), users(full_name), invoices(number), warehouses(name), customers(name)")
         .eq("company_id", companyId)
         .order("created_at", { ascending: false })
         .limit(800),
@@ -297,6 +302,11 @@ export class SupabaseDataClient implements DataClient {
         .order("created_at", { ascending: false })
         .limit(3000),
       client.from("company_settings").select("*").eq("company_id", companyId).maybeSingle(),
+      client
+        .from("customers")
+        .select("*")
+        .eq("company_id", companyId)
+        .order("name", { ascending: true }),
       client
         .from("invites")
         .select("*")
@@ -315,6 +325,7 @@ export class SupabaseDataClient implements DataClient {
       invoicesRes.error,
       invoiceItemsRes.error,
       settingsRes.error,
+      customersRes.error,
       invitesRes.error,
     ].find(Boolean);
     if (firstError) friendlyDbError(firstError);
@@ -443,6 +454,16 @@ export class SupabaseDataClient implements DataClient {
       categories: ((categoriesRes.data ?? []) as Row[]).map(mapCategory),
       warehouses,
       movements: ((movementsRes.data ?? []) as Row[]).map(mapMovement),
+      customers: ((customersRes.data ?? []) as Row[]).map((row) => ({
+        id: String(row.id),
+        companyId: String(row.company_id),
+        name: String(row.name),
+        document: row.document ? String(row.document) : null,
+        phone: row.phone ? String(row.phone) : null,
+        email: row.email ? String(row.email) : null,
+        notes: row.notes ? String(row.notes) : null,
+        createdAt: String(row.created_at),
+      })),
       invoices,
       invoiceItems,
       members,
@@ -654,8 +675,114 @@ export class SupabaseDataClient implements DataClient {
       p_warehouse_id: input.warehouseId || null,
       p_invoice_id: input.invoiceId || null,
       p_unit_cost: input.unitCost ?? null,
+      p_customer_id: input.customerId || null,
     });
     if (error) friendlyDbError(error);
+  }
+
+  async listCustomers() {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const { data, error } = await client
+      .from("customers")
+      .select("*")
+      .eq("company_id", companyId)
+      .order("name", { ascending: true });
+    if (error) friendlyDbError(error);
+    return ((data ?? []) as Row[]).map((row) => ({
+      id: String(row.id),
+      companyId: String(row.company_id),
+      name: String(row.name),
+      document: row.document ? String(row.document) : null,
+      phone: row.phone ? String(row.phone) : null,
+      email: row.email ? String(row.email) : null,
+      notes: row.notes ? String(row.notes) : null,
+      createdAt: String(row.created_at),
+    }));
+  }
+
+  async createCustomer(input: CustomerInput) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const user = await client.auth.getUser();
+    const { data, error } = await client
+      .from("customers")
+      .insert({
+        company_id: companyId,
+        name: input.name.trim(),
+        document: input.document?.trim() || null,
+        phone: input.phone?.trim() || null,
+        email: input.email?.trim() || null,
+        notes: input.notes?.trim() || null,
+        created_by: user.data.user?.id,
+      })
+      .select("*")
+      .single();
+    if (error) friendlyDbError(error);
+    return {
+      id: String(data.id),
+      companyId: String(data.company_id),
+      name: String(data.name),
+      document: data.document ? String(data.document) : null,
+      phone: data.phone ? String(data.phone) : null,
+      email: data.email ? String(data.email) : null,
+      notes: data.notes ? String(data.notes) : null,
+      createdAt: String(data.created_at),
+    };
+  }
+
+  async updateCustomer(id: string, input: CustomerInput) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const { error } = await client
+      .from("customers")
+      .update({
+        name: input.name.trim(),
+        document: input.document?.trim() || null,
+        phone: input.phone?.trim() || null,
+        email: input.email?.trim() || null,
+        notes: input.notes?.trim() || null,
+      })
+      .eq("id", id)
+      .eq("company_id", companyId);
+    if (error) friendlyDbError(error);
+  }
+
+  async deleteCustomer(id: string) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const { error } = await client.from("customers").delete().eq("id", id).eq("company_id", companyId);
+    if (error) friendlyDbError(error);
+  }
+
+  async importCustomers(items: CustomerInput[]) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const user = await client.auth.getUser();
+    const existing = await this.listCustomers();
+    const rows = items
+      .filter((item) => item.name?.trim().length >= 2)
+      .map((item) => ({
+        company_id: companyId,
+        name: item.name.trim(),
+        document: item.document?.trim() || null,
+        phone: item.phone?.trim() || null,
+        email: item.email?.trim() || null,
+        created_by: user.data.user?.id,
+      }))
+      .filter((row) => {
+        const digits = row.document?.replace(/\D/g, "");
+        return !existing.some((customer) =>
+          digits
+            ? customer.document?.replace(/\D/g, "") === digits
+            : customer.name.toLowerCase() === row.name.toLowerCase(),
+        );
+      });
+    if (rows.length) {
+      const { error } = await client.from("customers").insert(rows);
+      if (error) friendlyDbError(error);
+    }
+    return { created: rows.length, skipped: items.length - rows.length };
   }
 
   async commitInvoice(review: InvoiceReview) {
@@ -892,13 +1019,14 @@ export class SupabaseDataClient implements DataClient {
   async exportData() {
     const client = sb();
     const { companyId } = this.requireContext();
-    const [company, products, categories, warehouses, movements, invoices, invoiceItems, settings] =
+    const [company, products, categories, warehouses, movements, customers, invoices, invoiceItems, settings] =
       await Promise.all([
         client.from("companies").select("*").eq("id", companyId).maybeSingle(),
         client.from("products").select("*").eq("company_id", companyId),
         client.from("categories").select("*").eq("company_id", companyId),
         client.from("warehouses").select("*").eq("company_id", companyId),
         client.from("stock_movements").select("*").eq("company_id", companyId),
+        client.from("customers").select("*").eq("company_id", companyId),
         client.from("invoices").select("*").eq("company_id", companyId),
         client.from("invoice_items").select("*").eq("company_id", companyId),
         client.from("company_settings").select("*").eq("company_id", companyId).maybeSingle(),
@@ -911,6 +1039,7 @@ export class SupabaseDataClient implements DataClient {
       categories: categories.data ?? [],
       warehouses: warehouses.data ?? [],
       movements: movements.data ?? [],
+      customers: customers.data ?? [],
       invoices: invoices.data ?? [],
       invoice_items: invoiceItems.data ?? [],
       settings: settings.data,

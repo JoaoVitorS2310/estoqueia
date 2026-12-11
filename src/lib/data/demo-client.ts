@@ -1,6 +1,8 @@
 import type {
   Category,
   CompanySettings,
+  Customer,
+  CustomerInput,
   DuplicateStrategy,
   ImportCommitResult,
   Invite,
@@ -142,6 +144,10 @@ function applyMovement(
     reason: input.reason?.trim() || null,
     invoiceId: input.invoiceId ?? null,
     invoiceNumber: null,
+    customerId: input.customerId ?? null,
+    customerName: input.customerId
+      ? (db.customers.find((c) => c.id === input.customerId)?.name ?? null)
+      : null,
     userId: profile.id,
     userName: profile.fullName,
     createdAt: new Date().toISOString(),
@@ -220,6 +226,7 @@ export const demoClient: DataClient = {
       categories: [...db.categories].sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
       warehouses: db.warehouses,
       movements: db.movements,
+      customers: db.customers,
       invoices: db.invoices,
       invoiceItems: db.invoiceItems,
       members: db.memberships
@@ -347,6 +354,101 @@ export const demoClient: DataClient = {
         ...input,
         reason: movementReason(input.type, input.reason),
       });
+    });
+  },
+
+  async listCustomers() {
+    return [...readDemoDb().customers].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+  },
+
+  async createCustomer(input) {
+    return mutateDemoDb((db) => {
+      const name = input.name.trim();
+      if (name.length < 2) fail("Informe o nome do cliente.");
+      const document = input.document?.trim() || null;
+      if (document && db.customers.some((c) => c.document && c.document.replace(/\D/g, "") === document.replace(/\D/g, ""))) {
+        fail("Já existe um cliente com este CPF/CNPJ.");
+      }
+      const customer: Customer = {
+        id: uid(),
+        companyId: db.company.id,
+        name,
+        document,
+        phone: input.phone?.trim() || null,
+        email: input.email?.trim() || null,
+        notes: input.notes?.trim() || null,
+        createdAt: new Date().toISOString(),
+      };
+      db.customers.push(customer);
+      return customer;
+    });
+  },
+
+  async updateCustomer(id, input) {
+    mutateDemoDb((db) => {
+      const customer = db.customers.find((c) => c.id === id);
+      if (!customer) fail("Cliente não encontrado.");
+      const name = input.name.trim();
+      if (name.length < 2) fail("Informe o nome do cliente.");
+      const document = input.document?.trim() || null;
+      if (document && db.customers.some((c) => c.id !== id && c.document && c.document.replace(/\D/g, "") === document.replace(/\D/g, ""))) {
+        fail("Já existe um cliente com este CPF/CNPJ.");
+      }
+      customer.name = name;
+      customer.document = document;
+      customer.phone = input.phone?.trim() || null;
+      customer.email = input.email?.trim() || null;
+      customer.notes = input.notes?.trim() || null;
+    });
+  },
+
+  async deleteCustomer(id) {
+    mutateDemoDb((db) => {
+      const index = db.customers.findIndex((c) => c.id === id);
+      if (index < 0) fail("Cliente não encontrado.");
+      db.customers.splice(index, 1);
+      db.movements.forEach((movement) => {
+        if (movement.customerId === id) {
+          movement.customerId = null;
+          movement.customerName = null;
+        }
+      });
+    });
+  },
+
+  async importCustomers(items) {
+    return mutateDemoDb((db) => {
+      let created = 0;
+      let skipped = 0;
+      for (const input of items) {
+        const name = input.name?.trim();
+        if (!name || name.length < 2) {
+          skipped += 1;
+          continue;
+        }
+        const document = input.document?.trim() || null;
+        const duplicate = db.customers.some((c) =>
+          document
+            ? c.document && c.document.replace(/\D/g, "") === document.replace(/\D/g, "")
+            : normalizeText(c.name) === normalizeText(name),
+        );
+        if (duplicate) {
+          skipped += 1;
+          continue;
+        }
+        db.customers.push({
+          id: uid(),
+          companyId: db.company.id,
+          name,
+          document,
+          phone: input.phone?.trim() || null,
+          email: input.email?.trim() || null,
+          notes: null,
+          createdAt: new Date().toISOString(),
+        });
+        created += 1;
+      }
+      return { created, skipped };
     });
   },
 
@@ -712,6 +814,7 @@ export const demoClient: DataClient = {
       categories: db.categories,
       warehouses: db.warehouses,
       movements: db.movements,
+      customers: db.customers,
       invoices: db.invoices,
       invoiceItems: db.invoiceItems,
       settings: db.settings,

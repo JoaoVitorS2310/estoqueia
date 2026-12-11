@@ -93,6 +93,8 @@ export type Movement = {
   reason: string | null;
   invoiceId: string | null;
   invoiceNumber: string | null;
+  customerId?: string | null;
+  customerName?: string | null;
   userId: string;
   userName: string;
   createdAt: string;
@@ -192,6 +194,26 @@ export type MovementInput = {
   warehouseId?: string | null;
   unitCost?: number | null;
   invoiceId?: string | null;
+  customerId?: string | null;
+};
+
+export type Customer = {
+  id: string;
+  companyId: string;
+  name: string;
+  document: string | null;
+  phone: string | null;
+  email: string | null;
+  notes: string | null;
+  createdAt: string;
+};
+
+export type CustomerInput = {
+  name: string;
+  document?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  notes?: string | null;
 };
 
 export type InvoiceReviewItem = {

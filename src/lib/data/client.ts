@@ -3,6 +3,8 @@ import type {
   Company,
   CompanySettings,
   CurrentUser,
+  Customer,
+  CustomerInput,
   DuplicateStrategy,
   ImportCommitResult,
   Invite,
@@ -26,6 +28,7 @@ export type LoadResult = {
   categories: Category[];
   warehouses: Warehouse[];
   movements: Movement[];
+  customers: Customer[];
   invoices: Invoice[];
   invoiceItems: InvoiceItem[];
   members: Membership[];
@@ -67,6 +70,11 @@ export interface DataClient {
   updateWarehouse(id: string, input: { name: string; city?: string | null }): Promise<void>;
   deleteWarehouse(id: string): Promise<void>;
   createMovement(input: MovementInput): Promise<void>;
+  listCustomers(): Promise<Customer[]>;
+  createCustomer(input: CustomerInput): Promise<Customer>;
+  updateCustomer(id: string, input: CustomerInput): Promise<void>;
+  deleteCustomer(id: string): Promise<void>;
+  importCustomers(items: CustomerInput[]): Promise<{ created: number; skipped: number }>;
   commitInvoice(review: InvoiceReview): Promise<{
     invoiceId: string;
     created: number;
