@@ -128,9 +128,9 @@ export function InvoiceCapture() {
   const fileRef = useRef<HTMLInputElement>(null);
 
   const [stage, setStage] = useState<Stage>("capture");
-  const [file, setFile] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
-  const [isPdf, setIsPdf] = useState(false);
+  const [files, setFiles] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
+  const [previewIndex, setPreviewIndex] = useState(0);
   const [fileError, setFileError] = useState<string | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [aiNotice, setAiNotice] = useState<string | null>(null);
@@ -154,17 +154,17 @@ export function InvoiceCapture() {
   });
   const [items, setItems] = useState<InvoiceReviewItem[]>([]);
 
+  const file = files[0] ?? null;
+  const previewUrl = previews[previewIndex] ?? previews[0] ?? null;
+  const isPdf = (files[previewIndex] ?? file)?.type === "application/pdf";
+  const MAX_PAGES = 8;
+
   useEffect(() => {
-    if (!file) {
-      setPreviewUrl(null);
-      setIsPdf(false);
-      return;
-    }
-    const url = URL.createObjectURL(file);
-    setPreviewUrl(url);
-    setIsPdf(file.type === "application/pdf");
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+    const urls = files.map((item) => URL.createObjectURL(item));
+    setPreviews(urls);
+    setPreviewIndex(0);
+    return () => urls.forEach((url) => URL.revokeObjectURL(url));
+  }, [files]);
 
   const totals = useMemo(() => {
     const itemCount = items.length;
@@ -176,24 +176,39 @@ export function InvoiceCapture() {
     return { itemCount, units, total };
   }, [items]);
 
-  const pickFile = async (incoming: File | null | undefined) => {
-    if (!incoming) return;
-    const error = validateInvoiceFile(incoming);
-    if (error) {
-      setFileError(error);
-      return;
+  const pickFiles = async (incoming: FileList | File[] | null | undefined) => {
+    const list = Array.from(incoming ?? []);
+    if (!list.length) return;
+    const accepted: File[] = [];
+    for (const incomingFile of list) {
+      const error = validateInvoiceFile(incomingFile);
+      if (error) {
+        setFileError(error);
+        break;
+      }
+      const duplicate = files.some(
+        (item) => item.name === incomingFile.name && item.size === incomingFile.size && item.lastModified === incomingFile.lastModified,
+      );
+      if (duplicate) continue;
+      try {
+        accepted.push(
+          incomingFile.type.startsWith("image/") && incomingFile.type !== "image/gif"
+            ? await compressImageFile(incomingFile, { maxSize: 1900, quality: 0.86 })
+            : incomingFile,
+        );
+      } catch {
+        accepted.push(incomingFile);
+      }
     }
+    if (!accepted.length) return;
     setFileError(null);
     setAiNotice(null);
-    try {
-      const prepared =
-        incoming.type.startsWith("image/") && incoming.type !== "image/gif"
-          ? await compressImageFile(incoming, { maxSize: 1900, quality: 0.86 })
-          : incoming;
-      setFile(prepared);
-    } catch {
-      setFile(incoming);
-    }
+    setFiles((current) => [...current, ...accepted].slice(0, MAX_PAGES));
+  };
+
+  const removeFile = (index: number) => {
+    setFiles((current) => current.filter((_, position) => position !== index));
+    setFileError(null);
   };
 
   const itemFromExtraction = (raw: InvoiceExtraction["items"][number]): InvoiceReviewItem => {
@@ -270,7 +285,7 @@ export function InvoiceCapture() {
   };
 
   const runExtraction = async () => {
-    if (!file) {
+    if (!files.length) {
       setFileError("Envie a foto ou o PDF da nota antes de pedir a leitura.");
       return;
     }
@@ -278,7 +293,7 @@ export function InvoiceCapture() {
     setAiNotice(null);
     try {
       const body = new FormData();
-      body.append("file", file);
+      files.forEach((item) => body.append("file", item));
       const response = await fetch("/api/ai/extract-invoice", { method: "POST", body });
       const json = (await response.json()) as {
         extraction?: InvoiceExtraction;
@@ -412,6 +427,7 @@ export function InvoiceCapture() {
         total: Number(totals.total.toFixed(2)),
         warehouseId: header.warehouseId || null,
         file,
+        files,
         items: items.map((item) => ({
           ...item,
           description: item.description.trim(),
@@ -436,7 +452,7 @@ export function InvoiceCapture() {
 
   const reset = () => {
     setStage("capture");
-    setFile(null);
+    setFiles([]);
     setItems([]);
     setHeader({
       supplierName: "",
@@ -490,32 +506,74 @@ export function InvoiceCapture() {
               </p>
             </CardHeader>
             <CardContent className="space-y-4">
-              {file && previewUrl ? (
+              {files.length ? (
                 <div className="space-y-3">
                   <div className="relative overflow-hidden rounded-2xl border border-line bg-[#f7f8f4]">
-                    {isPdf ? (
+                    {isPdf && previewUrl ? (
                       <div className="flex aspect-[4/3] flex-col items-center justify-center gap-2 p-6 text-center">
                         <span className="grid size-12 place-items-center rounded-2xl bg-white text-brand-700 shadow-sm">
                           <FileText className="size-5" />
                         </span>
-                        <p className="text-[13px] font-bold text-ink">{file.name}</p>
-                        <p className="text-[11px] text-muted-foreground">
-                          PDF pronto para leitura · {(file.size / 1024 / 1024).toFixed(1)} MB
-                        </p>
+                        <p className="text-[13px] font-bold text-ink">{files[previewIndex].name}</p>
+                        <p className="text-[11px] text-muted-foreground">PDF pronto para leitura</p>
                       </div>
-                    ) : (
+                    ) : previewUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={previewUrl} alt="Prévia da nota fiscal" className="max-h-[420px] w-full object-contain" />
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => setFile(null)}
-                      className="absolute right-2 top-2 grid size-8 place-items-center rounded-full bg-ink/70 text-white backdrop-blur"
-                      aria-label="Remover arquivo"
-                    >
-                      <X className="size-4" />
-                    </button>
+                      <img src={previewUrl} alt={`Página ${previewIndex + 1} da nota fiscal`} className="max-h-[420px] w-full object-contain" />
+                    ) : null}
+                    <span className="absolute left-2 top-2 rounded-full bg-ink/70 px-2 py-1 text-[10px] font-bold text-white">
+                      Página {previewIndex + 1} de {files.length}
+                    </span>
                   </div>
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    {files.map((item, index) => (
+                      <div key={`${item.name}-${index}`} className="relative">
+                        <button
+                          type="button"
+                          onClick={() => setPreviewIndex(index)}
+                          aria-label={`Ver página ${index + 1}`}
+                          className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-xl border-2 bg-white transition ${
+                            index === previewIndex ? "border-brand-600" : "border-line hover:border-brand-200"
+                          }`}
+                        >
+                          {previews[index] && item.type.startsWith("image/") ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={previews[index]} alt="" className="size-full object-cover" />
+                          ) : (
+                            <FileText className="size-5 text-brand-700" />
+                          )}
+                          <span className="absolute bottom-0 right-0 rounded-tl-lg bg-ink px-1.5 py-0.5 text-[9px] font-bold text-white">
+                            {index + 1}
+                          </span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => removeFile(index)}
+                          className="absolute -right-1.5 -top-1.5 grid size-5 place-items-center rounded-full bg-ink text-white shadow-sm"
+                          aria-label={`Remover página ${index + 1}`}
+                        >
+                          <X className="size-3" />
+                        </button>
+                      </div>
+                    ))}
+                    {files.length < MAX_PAGES ? (
+                      <>
+                        <Button variant="outline" size="sm" onClick={() => cameraRef.current?.click()}>
+                          <Camera className="size-3.5" /> Tirar outra foto
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => fileRef.current?.click()}>
+                          <Upload className="size-3.5" /> Adicionar página
+                        </Button>
+                      </>
+                    ) : null}
+                  </div>
+
+                  <p className="text-[10.5px] leading-relaxed text-muted-foreground">
+                    {files.length} de {MAX_PAGES} páginas adicionadas. A IA lê todas juntas e consolida os
+                    itens sem duplicar. Notas longas podem virar várias fotos.
+                  </p>
+
                   <div className="grid gap-2 sm:grid-cols-2">
                     <Button onClick={() => void runExtraction()} loading={extracting} disabled={extracting}>
                       {!extracting ? <Sparkles className="size-4" /> : null}
@@ -551,7 +609,8 @@ export function InvoiceCapture() {
                     <div>
                       <p className="text-[14px] font-bold text-ink">Comece pela câmera</p>
                       <p className="mt-1 text-[11.5px] leading-relaxed text-muted-foreground">
-                        A foto fica guardada com a nota, em bucket privado no modo produção.
+                        Tire uma foto por página. Se a nota for longa, adicione quantas páginas precisar
+                        (até {MAX_PAGES}).
                       </p>
                     </div>
                     <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row">
@@ -562,39 +621,40 @@ export function InvoiceCapture() {
                         <Upload className="size-4" /> Escolher arquivo
                       </Button>
                     </div>
-                    <p className="text-[10px] text-muted-foreground">JPG, PNG, WebP ou PDF · até 10 MB</p>
+                    <p className="text-[10px] text-muted-foreground">JPG, PNG, WebP ou PDF · até 4 MB por página</p>
                   </div>
-                  <input
-                    ref={cameraRef}
-                    type="file"
-                    accept="image/*"
-                    capture="environment"
-                    aria-label="Fotografar a nota fiscal"
-                    className="sr-only"
-                    onChange={(event) => {
-                      void pickFile(event.target.files?.[0]);
-                      event.target.value = "";
-                    }}
-                  />
-                  <input
-                    ref={fileRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
-                    aria-label="Escolher arquivo da nota fiscal (imagem ou PDF)"
-                    className="sr-only"
-                    onChange={(event) => {
-                      void pickFile(event.target.files?.[0]);
-                      event.target.value = "";
-                    }}
-                  />
-                  {fileError ? (
-                    <p className="rounded-xl border border-[#f1cec5] bg-[#fdf0ec] px-3 py-2 text-[11.5px] text-[#8f3823]">
-                      {fileError}
-                    </p>
-                  ) : null}
                 </div>
               )}
 
+              <input
+                ref={cameraRef}
+                type="file"
+                accept="image/*"
+                capture="environment"
+                aria-label="Fotografar uma página da nota fiscal"
+                className="sr-only"
+                onChange={(event) => {
+                  void pickFiles(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+              <input
+                ref={fileRef}
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,application/pdf"
+                aria-label="Adicionar páginas da nota fiscal (imagens ou PDF)"
+                className="sr-only"
+                onChange={(event) => {
+                  void pickFiles(event.target.files);
+                  event.target.value = "";
+                }}
+              />
+              {fileError ? (
+                <p className="rounded-xl border border-[#f1cec5] bg-[#fdf0ec] px-3 py-2 text-[11.5px] text-[#8f3823]">
+                  {fileError}
+                </p>
+              ) : null}
               <div className="rounded-xl border border-line bg-[#fbfcf8] p-3.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
@@ -733,19 +793,25 @@ export function InvoiceCapture() {
                   {extractionSource ?? "Revisão"} · edite o que precisar
                 </p>
               </div>
-              {file && previewUrl ? (
+              {files.length ? (
                 <div className="flex items-center gap-2 rounded-xl border border-line bg-[#fbfcf8] p-1.5 pr-3">
-                  {isPdf ? (
-                    <span className="grid size-10 place-items-center rounded-lg bg-white text-brand-700">
-                      <FileText className="size-4" />
-                    </span>
-                  ) : (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={previewUrl} alt="Nota fiscal" className="size-10 rounded-lg object-cover" />
-                  )}
+                  <div className="flex -space-x-2">
+                    {files.map((item, index) => (
+                      <span key={`${item.name}-${index}`} className="grid size-9 place-items-center overflow-hidden rounded-lg border-2 border-white bg-white text-brand-700 shadow-sm">
+                        {previews[index] && item.type.startsWith("image/") ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={previews[index]} alt="" className="size-full object-cover" />
+                        ) : (
+                          <FileText className="size-3.5" />
+                        )}
+                      </span>
+                    ))}
+                  </div>
                   <div className="min-w-0">
-                    <p className="truncate text-[10.5px] font-semibold text-ink">{file.name}</p>
-                    <p className="text-[9px] text-muted-foreground">anexo da nota</p>
+                    <p className="text-[10.5px] font-semibold text-ink">
+                      {files.length} {files.length === 1 ? "página anexada" : "páginas anexadas"}
+                    </p>
+                    <p className="text-[9px] text-muted-foreground">clique em “Trocar arquivo” para editar</p>
                   </div>
                 </div>
               ) : null}

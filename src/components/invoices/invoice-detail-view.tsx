@@ -61,8 +61,11 @@ export function InvoiceDetailView({ id }: { id: string }) {
 
   const items = data.invoiceItems.filter((item) => item.invoiceId === invoice.id);
   const movements = data.movements.filter((movement) => movement.invoiceId === invoice.id);
-  const isImage = invoice.fileUrl ? /^data:image|\.(png|jpe?g|webp)(\?|$)/i.test(invoice.fileUrl) : false;
-  const isPdf = invoice.fileUrl ? /^data:application\/pdf|\.pdf(\?|$)/i.test(invoice.fileUrl) : false;
+  const attachments = invoice.fileUrls?.length
+    ? invoice.fileUrls
+    : invoice.fileUrl
+      ? [invoice.fileUrl]
+      : [];
 
   return (
     <div className="space-y-5">
@@ -299,29 +302,44 @@ export function InvoiceDetailView({ id }: { id: string }) {
               <CardTitle className="text-base">Arquivo original</CardTitle>
             </CardHeader>
             <CardContent className="pt-0">
-              {invoice.fileUrl ? (
+              {attachments.length ? (
                 <div className="space-y-2.5">
-                  {isImage ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <a href={invoice.fileUrl} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-line">
-                      <img src={invoice.fileUrl} alt={`Nota fiscal ${invoice.number}`} className="max-h-[360px] w-full object-cover" />
-                    </a>
-                  ) : (
-                    <div className="flex items-center gap-2.5 rounded-xl border border-line bg-[#fbfcf8] p-3">
-                      <span className="grid size-9 place-items-center rounded-lg bg-white text-brand-700">
-                        <FileText className="size-4" />
-                      </span>
-                      <div className="min-w-0">
-                        <p className="text-[11.5px] font-semibold text-ink">{isPdf ? "Nota em PDF" : "Arquivo da nota"}</p>
-                        <p className="text-[10px] text-muted-foreground">Abrir em nova aba</p>
+                  {attachments.map((url, index) => {
+                    const image = /^data:image|\.(png|jpe?g|webp)(\?|$)/i.test(url);
+                    const pdf = /^data:application\/pdf|\.pdf(\?|$)/i.test(url);
+                    return (
+                      <div key={`${url}-${index}`} className="space-y-2">
+                        {image ? (
+                          <a href={url} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-xl border border-line">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img src={url} alt={`Página ${index + 1} da nota fiscal ${invoice.number}`} className="max-h-[360px] w-full object-contain" />
+                          </a>
+                        ) : (
+                          <div className="flex items-center gap-2.5 rounded-xl border border-line bg-[#fbfcf8] p-3">
+                            <span className="grid size-9 place-items-center rounded-lg bg-white text-brand-700">
+                              <FileText className="size-4" />
+                            </span>
+                            <div className="min-w-0">
+                              <p className="text-[11.5px] font-semibold text-ink">
+                                {pdf ? "Nota em PDF" : "Arquivo da nota"} · página {index + 1}
+                              </p>
+                              <p className="text-[10px] text-muted-foreground">Abrir em nova aba</p>
+                            </div>
+                          </div>
+                        )}
+                        <Button asChild variant="outline" size="sm" className="w-full">
+                          <a href={url} target="_blank" rel="noreferrer">
+                            <FileText className="size-3.5" /> Abrir página {index + 1}
+                          </a>
+                        </Button>
                       </div>
-                    </div>
-                  )}
-                  <Button asChild variant="outline" size="sm" className="w-full">
-                    <a href={invoice.fileUrl} target="_blank" rel="noreferrer">
-                      <FileText className="size-3.5" /> Abrir arquivo
-                    </a>
-                  </Button>
+                    );
+                  })}
+                  {attachments.length > 1 ? (
+                    <p className="text-[10.5px] text-muted-foreground">
+                      {attachments.length} páginas anexadas a esta nota.
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 <div className="space-y-2">

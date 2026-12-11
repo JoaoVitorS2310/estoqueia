@@ -351,9 +351,12 @@ export const demoClient: DataClient = {
   },
 
   async commitInvoice(review) {
-    const preview = review.file
-      ? await fileToPreviewDataUrl(review.file)
-      : review.existingFileUrl ?? null;
+    const sources = review.files?.length ? review.files : review.file ? [review.file] : [];
+    const previews = (await Promise.all(sources.map((item) => fileToPreviewDataUrl(item)))).filter(
+      (url): url is string => Boolean(url),
+    );
+    const existing = review.existingFileUrl ? [review.existingFileUrl] : [];
+    const attachments = [...previews, ...existing];
 
     return mutateDemoDb((db) => {
       const invoiceId = uid();
@@ -395,7 +398,8 @@ export const demoClient: DataClient = {
         number: number || "S/N",
         issueDate: review.issueDate || null,
         total: Number(total.toFixed(2)),
-        fileUrl: preview,
+        fileUrl: attachments[0] ?? null,
+        fileUrls: attachments,
         filePath: null,
         status: "confirmed",
         createdBy: currentProfile(db).id,

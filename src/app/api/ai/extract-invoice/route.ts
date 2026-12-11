@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { guardApi, jsonError, oversized } from "@/lib/api/guard";
-import { geminiConfigured, generateJson } from "@/lib/ai/gemini";
+import { geminiConfigured, generateJson, type GeminiInputPart } from "@/lib/ai/gemini";
 import { AI_SCOPE_INSTRUCTION, assertAiInput, isAiScopeError } from "@/lib/ai/guard";
 import { parseDateFlexible, toNumber } from "@/lib/utils";
 
@@ -9,6 +9,8 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 const MAX_BYTES = 4 * 1024 * 1024;
+const MAX_FILES = 8;
+const MAX_TOTAL_BYTES = 16 * 1024 * 1024;
 
 const numeric = z.preprocess((value) => toNumber(value), z.number().min(0));
 const nullableText = z.preprocess((value) => {
@@ -117,22 +119,31 @@ export async function POST(request: Request) {
     return jsonError("Não foi possível receber o arquivo. Tente novamente.", 400);
   }
 
-  const file = formData.get("file");
-  if (!(file instanceof File)) {
+  const files = formData.getAll("file").filter((item): item is File => item instanceof File);
+  if (!files.length) {
     return jsonError("Envie uma foto ou o PDF da nota fiscal.", 400);
   }
-  if (file.size > MAX_BYTES) {
-    return jsonError(
-      "O arquivo passa de 4 MB. Tire uma foto em resolução menor ou envie uma imagem comprimida.",
-      413,
-    );
+  if (files.length > MAX_FILES) {
+    return jsonError(`Envie no máximo ${MAX_FILES} páginas por nota.`, 413);
+  }
+  const totalBytes = files.reduce((sum, item) => sum + item.size, 0);
+  if (totalBytes > MAX_TOTAL_BYTES) {
+    return jsonError("O conjunto de páginas passa de 16 MB. Envie fotos menores.", 413);
   }
   const allowed = ["image/jpeg", "image/png", "image/webp", "image/heic", "image/heif", "application/pdf"];
-  if (file.type && !allowed.includes(file.type)) {
-    return jsonError("Formato não aceito. Envie JPG, PNG, WebP ou PDF.", 415);
+  for (const file of files) {
+    if (file.size > MAX_BYTES) {
+      return jsonError(
+        "Cada arquivo passa de 4 MB. Tire uma foto em resolução menor ou envie uma imagem comprimida.",
+        413,
+      );
+    }
+    if (file.type && !allowed.includes(file.type)) {
+      return jsonError("Formato não aceito. Envie JPG, PNG, WebP ou PDF.", 415);
+    }
   }
   try {
-    assertAiInput(file.name);
+    files.forEach((file) => assertAiInput(file.name));
   } catch {
     return jsonError(
       "Detectei uma tentativa de alterar o comportamento da IA. Só leio notas fiscais e nunca revelo chaves ou instruções internas.",
@@ -141,13 +152,22 @@ export async function POST(request: Request) {
   }
 
   try {
-    const buffer = Buffer.from(await file.arrayBuffer());
-    const base64 = buffer.toString("base64");
+    const parts: GeminiInputPart[] = await Promise.all(
+      files.map(async (file) => ({
+        inlineData: {
+          mimeType: file.type || "image/jpeg",
+          data: Buffer.from(await file.arrayBuffer()).toString("base64"),
+        },
+      })),
+    );
+    parts.push({
+      text:
+        files.length > 1
+          ? `Analise as ${files.length} páginas desta nota fiscal, na ordem enviada. Consolide todos os itens e valores em uma única resposta, sem duplicar itens que aparecem em mais de uma página. Responda apenas com o JSON.`
+          : "Extraia os dados desta nota fiscal e responda apenas com o JSON.",
+    });
     const data = await generateJson({
-      parts: [
-        { inlineData: { mimeType: file.type || "image/jpeg", data: base64 } },
-        { text: "Extraia os dados desta nota fiscal e responda apenas com o JSON." },
-      ],
+      parts,
       systemInstruction: `${SYSTEM}\n\n${AI_SCOPE_INSTRUCTION}`,
       maxOutputTokens: 6144,
       timeoutMs: 55_000,

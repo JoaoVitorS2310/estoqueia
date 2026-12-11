@@ -25,7 +25,7 @@ SaaS **Estoqueia**: gestão de estoque multiempresa em pt-BR, mobile-first, pron
 | Produtos | CRUD, foto principal + galeria, SKU/EAN, categoria, unidade, custo/preço/margem, validade, histórico, exclusão lógica |
 | Movimentações | Entrada, saída, ajuste, perda e devolução com saldo anterior/posterior, filtros e exportação |
 | Importação | CSV, XLSX, JSON e planilha compartilhada; mapeamento de colunas, validação linha a linha, duplicados (atualizar/somar/ignorar), relatório de erros |
-| Nota fiscal por foto | Extração com Google Gemini no servidor, revisão humana obrigatória com **validade por item**, **busca automática de foto dos produtos** (provedor configurado ou ilustração local) e atualização de estoque somente após confirmação |
+| Nota fiscal por foto | Extração com Google Gemini no servidor, revisão humana obrigatória com **validade por item**, **busca automática de foto dos produtos** (provedor configurado ou ilustração local), **até 8 páginas/fotos por nota** lidas juntas e consolidadas sem duplicar itens, e atualização de estoque somente após confirmação |
 | Configurações | Dados da empresa, alertas, categorias, depósitos opcionais, exportação CSV/PDF/JSON, exclusão de conta (LGPD) |
 | PWA | Instalável, manifest, ícones, service worker com cache versionado e página offline estática |
 | Qualidade | Typecheck e build verdes, 18 rotas auditadas com axe sem violações, smoke E2E de 15 fluxos |

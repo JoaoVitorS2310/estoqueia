@@ -119,7 +119,7 @@ function mapMovement(row: Row): Movement {
   };
 }
 
-function mapInvoice(row: Row, itemsCount: number, fileUrl: string | null): Invoice {
+function mapInvoice(row: Row, itemsCount: number, fileUrl: string | null, fileUrls: string[] = []): Invoice {
   return {
     id: String(row.id),
     companyId: String(row.company_id),
@@ -129,7 +129,9 @@ function mapInvoice(row: Row, itemsCount: number, fileUrl: string | null): Invoi
     issueDate: row.issue_date ? String(row.issue_date) : null,
     total: Number(row.total ?? 0),
     fileUrl,
+    fileUrls: fileUrls.length ? fileUrls : fileUrl ? [fileUrl] : [],
     filePath: row.file_path ? String(row.file_path) : null,
+    filePaths: Array.isArray(row.file_paths) ? row.file_paths.map(String) : row.file_path ? [String(row.file_path)] : [],
     status: row.status ?? "confirmed",
     createdBy: String(row.created_by ?? ""),
     createdAt: String(row.created_at),
@@ -349,7 +351,14 @@ export class SupabaseDataClient implements DataClient {
 
     const invoiceRows = (invoicesRes.data ?? []) as Row[];
     const filePaths = invoiceRows
-      .map((row) => (row.file_path ? String(row.file_path) : null))
+      .flatMap((row) => {
+        const paths = Array.isArray(row.file_paths)
+          ? row.file_paths.map(String)
+          : row.file_path
+            ? [String(row.file_path)]
+            : [];
+        return paths;
+      })
       .filter((path): path is string => Boolean(path));
     const signedMap = new Map<string, string>();
     if (filePaths.length) {
@@ -362,11 +371,17 @@ export class SupabaseDataClient implements DataClient {
     }
 
     const invoices = invoiceRows.map((row) => {
-      const path = row.file_path ? String(row.file_path) : null;
+      const paths = Array.isArray(row.file_paths)
+        ? row.file_paths.map(String)
+        : row.file_path
+          ? [String(row.file_path)]
+          : [];
+      const urls = paths.map((path) => signedMap.get(path) ?? null).filter((url): url is string => Boolean(url));
       return mapInvoice(
         row,
         itemsByInvoice.get(String(row.id)) ?? 0,
-        path ? signedMap.get(path) ?? null : null,
+        urls[0] ?? null,
+        urls,
       );
     });
 
@@ -647,20 +662,22 @@ export class SupabaseDataClient implements DataClient {
     const client = sb();
     const { companyId } = this.requireContext();
 
-    let filePath: string | null = null;
-    if (review.file) {
-      const path = `${companyId}/${crypto.randomUUID()}.${extFor(review.file)}`;
+    const sources = review.files?.length ? review.files : review.file ? [review.file] : [];
+    const paths: string[] = [];
+    for (const file of sources) {
+      const path = `${companyId}/${crypto.randomUUID()}.${extFor(file)}`;
       const { error: uploadError } = await client.storage
         .from("invoice-files")
-        .upload(path, review.file, {
-          contentType: review.file.type,
+        .upload(path, file, {
+          contentType: file.type,
           upsert: false,
         });
       if (uploadError) {
-        throw new Error("Não foi possível guardar o arquivo da nota fiscal. Tente novamente.");
+        throw new Error("Não foi possível guardar os arquivos da nota fiscal. Tente novamente.");
       }
-      filePath = path;
+      paths.push(path);
     }
+    const filePath = paths[0] ?? null;
 
     const payload = {
       company_id: companyId,
@@ -690,6 +707,15 @@ export class SupabaseDataClient implements DataClient {
 
     const { data, error } = await client.rpc("commit_invoice", { p_payload: payload });
     if (error) friendlyDbError(error);
+
+    if (paths.length > 1) {
+      const { error: pagesError } = await client
+        .from("invoices")
+        .update({ file_paths: paths })
+        .eq("id", String(data.invoice_id))
+        .eq("company_id", companyId);
+      if (pagesError) friendlyDbError(pagesError);
+    }
 
     return {
       invoiceId: String(data.invoice_id),

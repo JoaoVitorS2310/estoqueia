@@ -110,6 +110,8 @@ export type Invoice = {
   total: number;
   fileUrl: string | null;
   filePath: string | null;
+  fileUrls?: string[];
+  filePaths?: string[];
   status: InvoiceStatus;
   createdBy: string;
   createdAt: string;
@@ -218,6 +220,7 @@ export type InvoiceReview = {
   total: number;
   warehouseId: string | null;
   file: File | null;
+  files?: File[];
   existingFileUrl?: string | null;
   items: InvoiceReviewItem[];
 };
