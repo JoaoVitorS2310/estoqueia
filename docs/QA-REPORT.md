@@ -401,7 +401,7 @@ Sugestão (não aplicada): em produção, validar a existência no servidor (con
 
 ## 17. Scripts e como reproduzir
 
-Diretório: `C:\Users\Joao Vitor\AppData\Local\Temp\opencode\e2e-estoqueia` (Playwright-core + Edge do sistema + axe-core).
+Diretório: `%TEMP%\opencode\e2e-estoqueia` (Playwright-core + Edge do sistema + axe-core).
 
 ```powershell
 # 1. Build e servidor (não reconstruir com o servidor no ar)
@@ -410,7 +410,7 @@ npm run build
 npx next start -p 3000
 
 # 2. Testes (em outro terminal)
-cd "C:\Users\Joao Vitor\AppData\Local\Temp\opencode\e2e-estoqueia"
+cd "%TEMP%\opencode\e2e-estoqueia"
 $env:BASE_URL = "http://localhost:3000"   # opcional; padrão é 3000
 
 node smoke.js               # 15 fluxos funcionais
@@ -444,7 +444,7 @@ node qa-offline3.js         # sobe servidor próprio (3910), derruba e testa /of
 Observações de execução:
 - `qa-offline3.js` sobe o próprio servidor (porta 3910) a partir do snapshot; não precisa do 3000.
 - `qa-perf2.js` e `qa-seo-perf.js` devem rodar sozinhos (concorrência de browsers altera timings/estabilidade).
-- O snapshot usado no build final foi `C:\Users\Joao Vitor\AppData\Local\Temp\opencode\estoqueia-qa-run3` (build `UW-Q-_W57WsPM_q7Zm4pJ`, porta 3900).
+- O snapshot usado no build final foi `%TEMP%\opencode\estoqueia-qa-run3` (build `UW-Q-_W57WsPM_q7Zm4pJ`, porta 3900).
 
 ### Ajustes feitos nos scripts (somente testes; produção intocada)
 
