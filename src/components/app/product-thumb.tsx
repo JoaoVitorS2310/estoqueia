@@ -60,7 +60,7 @@ export function ProductThumb({
   return (
     <span
       className={cn(
-        "relative shrink-0 overflow-hidden border border-line/70 bg-[#f1f4ed]",
+        "relative block shrink-0 overflow-hidden border border-line/70 bg-[#f1f4ed]",
         sizes[size],
         className,
       )}

@@ -55,6 +55,7 @@ npm run build && npm start   # produção local
 - **Exclusão lógica:** produto sai do catálogo, mantém 6 movimentações no histórico.
 - **Demonstração:** botão “Restaurar demonstração” (Configurações → Conta) volta ao seed e remove dados de teste.
 - **Responsivo:** sem rolagem horizontal real em 360, 390, 640, 768, 769, 820, 1024, 1280 e 1440 px nas 9 rotas do app; `documentElement.scrollWidth` igual à viewport no catálogo (F-01 corrigida).
+- **Celular (varredura final):** 320/360/390/430 px em 17 rotas — **0 overflow**, **0 imagens quebradas**, **0 erros de console**; gráficos renderizam em 246–316 px (dashboard) e 246 px (histórico do produto); stepper de importação e faixa da landing rolam dentro de seus contêineres; diálogos têm rolagem interna e botões acessíveis. Corrigido o cartão de produto no mobile: a miniatura era um elemento `inline` e o `<img>` esticava para 250 px, espremendo nome, badge e preço — agora é `block` com largura fixa.
 - **PWA/offline:** manifest válido, service worker v3 e fallback “Sem conexão” com o servidor desligado; `/offline` abre sem JavaScript.
 - **SEO:** `robots.txt` e `sitemap.xml` sem rotas privadas; painel com `noindex`; canonical e Open Graph nas páginas públicas; 404 real para IDs inválidos.
 - **Performance (local, mobile 390×844):** LCP 0,95 s na landing, 0,56 s no login, 0,25 s no dashboard; CLS 0 nas páginas públicas.

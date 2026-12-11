@@ -434,7 +434,7 @@ export function ProductsView({
                 const category = data.categories.find((item) => item.id === product.categoryId);
                 return (
                   <div key={product.id} className="flex items-center gap-3 p-3">
-                    <Link href={`/produtos/${product.id}`}>
+                    <Link href={`/produtos/${product.id}`} className="shrink-0">
                       <ProductThumb src={product.imageUrl} name={product.name} categoryColor={category?.color} />
                     </Link>
                     <div className="min-w-0 flex-1">
@@ -442,7 +442,7 @@ export function ProductsView({
                         {product.name}
                       </Link>
                       <p className="font-mono text-[9px] uppercase tracking-wide text-muted-foreground">{product.sku}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <div className="mt-1 flex min-w-0 flex-wrap items-center gap-1.5">
                         <StockBadge product={product} />
                         <span className="num text-[9.5px] text-muted-foreground">{formatNumber(product.stock)} {product.unit}</span>
                       </div>
