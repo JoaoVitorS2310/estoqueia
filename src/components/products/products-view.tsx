@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   CalendarClock,
   ChevronRight,
+  Download,
   Flame,
   Filter,
   MoreVertical,
@@ -50,6 +51,7 @@ import {
 import { useApp, useAppData } from "@/components/providers/app-provider";
 import { formatCurrency, formatDate, formatNumber, initials, normalizeText } from "@/lib/utils";
 import { productMargin } from "@/lib/constants";
+import { downloadCsv, reportFilename } from "@/lib/export";
 import type { Product } from "@/lib/types";
 
 export function ProductsView({
@@ -89,7 +91,7 @@ export function ProductsView({
       .slice(0, 4);
   }, [data.products]);
 
-  const runningOut = useMemo(() => {
+  const runningOutAll = useMemo(() => {
     return data.products
       .filter((product) => product.stock <= product.minStock || product.stock === 0)
       .map((product) => {
@@ -100,9 +102,27 @@ export function ProductsView({
         const perDay = days ? units / days : 0;
         return { product, units, days, perDay };
       })
-      .sort((a, b) => b.perDay - a.perDay)
-      .slice(0, 4);
+      .sort((a, b) => b.perDay - a.perDay);
   }, [data.products, data.movements]);
+  const runningOut = runningOutAll.slice(0, 4);
+
+  const downloadRunningOut = () => {
+    downloadCsv(
+      reportFilename("produtos-acabando"),
+      [
+        { header: "Nome", value: (row: (typeof runningOutAll)[number]) => row.product.name },
+        { header: "SKU", value: (row: (typeof runningOutAll)[number]) => row.product.sku },
+        { header: "Saldo", value: (row: (typeof runningOutAll)[number]) => row.product.stock },
+        { header: "Minimo", value: (row: (typeof runningOutAll)[number]) => row.product.minStock },
+        { header: "Unidade", value: (row: (typeof runningOutAll)[number]) => row.product.unit },
+        { header: "Situacao", value: (row: (typeof runningOutAll)[number]) => (row.product.stock <= 0 ? "Esgotado" : "Acabando") },
+        { header: "Unidades vendidas", value: (row: (typeof runningOutAll)[number]) => row.units },
+        { header: "Dias ate vender", value: (row: (typeof runningOutAll)[number]) => row.days },
+        { header: "Giro", value: (row: (typeof runningOutAll)[number]) => (row.perDay >= 1 ? "Vende rapido" : row.perDay > 0 ? "Giro bom" : "Parado") },
+      ],
+      runningOutAll,
+    );
+  };
 
   const filtered = useMemo(() => {
     const term = normalizeText(query);
@@ -263,6 +283,17 @@ export function ProductsView({
                 <Flame className="size-4 text-brand-600" /> Acabando e giro de vendas
               </CardTitle>
               <p className="text-[11px] text-muted-foreground">Quanto tempo levou para vender e se o produto tem saída.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/produtos?filtro=baixo">Ver acabando</Link>
+                </Button>
+                <Button asChild variant="outline" size="sm">
+                  <Link href="/produtos?filtro=esgotado">Ver esgotados</Link>
+                </Button>
+                <Button variant="ghost" size="sm" onClick={downloadRunningOut} disabled={!runningOutAll.length}>
+                  <Download className="size-3.5" /> Baixar CSV ({runningOutAll.length})
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="pt-0">
               {runningOut.length ? (
