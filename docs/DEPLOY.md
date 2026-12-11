@@ -155,7 +155,7 @@ Cadastre em **Project → Settings → Environment Variables**, separando **Prod
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | **Sim** | Projeto de produção | Staging | Project Settings → API → chave `anon` (legacy JWT). Pode ir ao browser; RLS protege. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Opcional | Só se necessário | Evite | Project Settings → API → `service_role`. **Somente servidor.** O fluxo atual de convite não a consome; mantenha vazia se não houver operação administrativa. |
 | `GEMINI_API_KEY` | Opcional (recomendada) | Chave de produção | Chave separada ou a mesma, com cota monitorada | Google AI Studio. Sem ela, o fluxo de nota é manual. |
-| `GEMINI_MODEL` | Opcional | `gemini-2.5-flash` | `gemini-2.5-flash` | Padrão do código. Fixe apenas se precisar de um modelo específico. |
+| `GEMINI_MODEL` | Opcional | `gemini-3.5-flash-lite` | `gemini-3.5-flash-lite` | Padrão do código. Fixe apenas se precisar de um modelo específico. |
 | `SERPAPI_KEY` | Opcional | Se usar SerpAPI | Se usar SerpAPI | serpapi.com. Primeira opção de busca de imagem. |
 | `GOOGLE_CSE_KEY` | Opcional | Se usar Google CSE | Se usar Google CSE | Programmable Search Engine. Exige também `GOOGLE_CSE_ID`. |
 | `GOOGLE_CSE_ID` | Opcional | Se usar Google CSE | Se usar Google CSE | ID do mecanismo de busca. |

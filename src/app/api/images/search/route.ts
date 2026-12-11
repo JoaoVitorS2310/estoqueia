@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { guardApi, jsonError } from "@/lib/api/guard";
+import { assertAiInput, isAiScopeError } from "@/lib/ai/guard";
 
 export const runtime = "nodejs";
 
@@ -84,6 +85,12 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get("q") ?? "").trim().slice(0, 120);
   if (query.length < 2) return jsonError("Informe o nome do produto para buscar.", 400);
+  try {
+    assertAiInput(query);
+  } catch (error) {
+    if (isAiScopeError(error)) return jsonError("Termo de busca inválido.", 400);
+    return jsonError("Não foi possível processar a busca.", 400);
+  }
 
   const serpKey = process.env.SERPAPI_KEY;
   const googleKey = process.env.GOOGLE_CSE_KEY;

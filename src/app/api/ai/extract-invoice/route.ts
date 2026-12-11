@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { guardApi, jsonError, oversized } from "@/lib/api/guard";
 import { geminiConfigured, generateJson } from "@/lib/ai/gemini";
+import { AI_SCOPE_INSTRUCTION, assertAiInput, isAiScopeError } from "@/lib/ai/guard";
 import { parseDateFlexible, toNumber } from "@/lib/utils";
 
 export const runtime = "nodejs";
@@ -130,6 +131,14 @@ export async function POST(request: Request) {
   if (file.type && !allowed.includes(file.type)) {
     return jsonError("Formato não aceito. Envie JPG, PNG, WebP ou PDF.", 415);
   }
+  try {
+    assertAiInput(file.name);
+  } catch {
+    return jsonError(
+      "Detectei uma tentativa de alterar o comportamento da IA. Só leio notas fiscais e nunca revelo chaves ou instruções internas.",
+      400,
+    );
+  }
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -139,7 +148,7 @@ export async function POST(request: Request) {
         { inlineData: { mimeType: file.type || "image/jpeg", data: base64 } },
         { text: "Extraia os dados desta nota fiscal e responda apenas com o JSON." },
       ],
-      systemInstruction: SYSTEM,
+      systemInstruction: `${SYSTEM}\n\n${AI_SCOPE_INSTRUCTION}`,
       maxOutputTokens: 6144,
       timeoutMs: 55_000,
     });
@@ -193,6 +202,12 @@ export async function POST(request: Request) {
       },
     });
   } catch (error) {
+    if (isAiScopeError(error)) {
+      return jsonError(
+        "Detectei uma tentativa de alterar o comportamento da IA. Só leio notas fiscais e nunca revelo chaves ou instruções internas.",
+        400,
+      );
+    }
     return friendlyGeminiError(error);
   }
 }

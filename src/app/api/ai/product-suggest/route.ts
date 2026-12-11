@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { guardApi, jsonError, oversized } from "@/lib/api/guard";
 import { geminiConfigured, generateJson } from "@/lib/ai/gemini";
+import { AI_SCOPE_INSTRUCTION, assertAiInput, isAiScopeError } from "@/lib/ai/guard";
 
 export const runtime = "nodejs";
 export const maxDuration = 45;
@@ -49,6 +50,14 @@ export async function POST(request: Request) {
   if (file.type && !["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
     return jsonError("Envie uma imagem JPG, PNG ou WebP.", 415);
   }
+  try {
+    assertAiInput(file.name);
+  } catch {
+    return jsonError(
+      "Detectei uma tentativa de alterar o comportamento da IA. Só sugiro dados de produtos e nunca revelo chaves ou instruções internas.",
+      400,
+    );
+  }
 
   try {
     const buffer = Buffer.from(await file.arrayBuffer());
@@ -57,7 +66,7 @@ export async function POST(request: Request) {
         { inlineData: { mimeType: file.type || "image/jpeg", data: buffer.toString("base64") } },
         { text: "Sugira os dados do produto desta foto. Responda apenas com o JSON." },
       ],
-      systemInstruction: SYSTEM,
+      systemInstruction: `${SYSTEM}\n\n${AI_SCOPE_INSTRUCTION}`,
       maxOutputTokens: 600,
       timeoutMs: 35_000,
     });
@@ -69,6 +78,12 @@ export async function POST(request: Request) {
 
     return NextResponse.json({ suggestion: parsed.data });
   } catch (error) {
+    if (isAiScopeError(error)) {
+      return jsonError(
+        "Detectei uma tentativa de alterar o comportamento da IA. Só sugiro dados de produtos e nunca revelo chaves ou instruções internas.",
+        400,
+      );
+    }
     const message = error instanceof Error ? error.message : "";
     if (/abort/i.test(message)) {
       return jsonError("A IA demorou para responder. Tente novamente com uma foto mais leve.", 504);

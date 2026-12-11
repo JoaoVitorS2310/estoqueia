@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { assertAiOutput } from "@/lib/ai/guard";
 
 const API_KEY =
   process.env.GEMINI_API_KEY ??
@@ -6,7 +7,7 @@ const API_KEY =
   process.env.GOOGLE_GENERATIVE_AI_API_KEY ??
   "";
 
-const MODEL = process.env.GEMINI_MODEL ?? "gemini-2.5-flash";
+const MODEL = process.env.GEMINI_MODEL ?? "gemini-3.5-flash-lite";
 
 export function geminiConfigured() {
   return Boolean(API_KEY);
@@ -68,6 +69,7 @@ export async function generateJson(input: {
 
     const text = response.text;
     if (!text) throw new Error("A IA não retornou conteúdo.");
+    assertAiOutput(text);
     return parseJsonResponse(text);
   } finally {
     clearTimeout(timeout);

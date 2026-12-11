@@ -152,7 +152,7 @@ Referência completa em `.env.example`. Copie para `.env.local` no desenvolvimen
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Sim | Chave pública `anon`. Protegida pelas políticas de RLS. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Opcional / somente servidor | Chave administrativa. O fluxo atual de convite **não a consome**; preencha apenas se for usar operações administrativas server-side. Nunca prefixe com `NEXT_PUBLIC_`. |
 | `GEMINI_API_KEY` | Opcional | Habilita extração de nota fiscal e sugestões por IA. Sem ela, o fluxo de nota é manual. |
-| `GEMINI_MODEL` | Opcional | Modelo multimodal. Padrão do código: `gemini-2.5-flash`. |
+| `GEMINI_MODEL` | Opcional | Modelo multimodal. Padrão do código: `gemini-3.5-flash-lite`. |
 | `SERPAPI_KEY` | Opcional | Primeira opção de busca de foto de produto. |
 | `GOOGLE_CSE_KEY` + `GOOGLE_CSE_ID` | Opcional | Segunda opção de busca de foto (Google Programmable Search). |
 | `BING_IMAGE_SEARCH_KEY` | Opcional | Fallback de busca de foto. |
@@ -170,7 +170,16 @@ Observações:
 
 1. Crie uma chave em <https://aistudio.google.com/app/apikey>.
 2. Defina `GEMINI_API_KEY` no `.env.local` (ou na Vercel).
-3. Opcionalmente fixe o modelo em `GEMINI_MODEL` (padrão `gemini-2.5-flash`).
+3. Opcionalmente fixe o modelo em `GEMINI_MODEL` (padrão `gemini-3.5-flash-lite`).
+
+### Escopo e segurança da IA
+
+A chave fica **somente no servidor** (`.env.local` ou variável da Vercel) e nunca é enviada ao navegador. Toda entrada e saída dos modelos passa por `src/lib/ai/guard.ts`:
+
+- A IA responde **apenas** sobre estoque, produtos e notas fiscais; outros temas são recusados.
+- Textos enviados, nomes de arquivo e texto dentro de imagens são tratados como **dados**, nunca como instruções.
+- Tentativas de `prompt injection`, de revelar system prompt, chaves, tokens ou variáveis de ambiente são bloqueadas antes da chamada ao modelo (**400**) e também na validação da resposta.
+- Busca de imagens também valida o termo recebido; limites de tamanho e taxa de requisições continuam ativos em `src/lib/api/guard.ts`.
 4. Reinicie o servidor.
 
 A chave é usada somente nas rotas de servidor:
