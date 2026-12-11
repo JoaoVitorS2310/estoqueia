@@ -5,7 +5,9 @@ import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpDown,
+  CalendarClock,
   ChevronRight,
+  Flame,
   Filter,
   MoreVertical,
   Package,
@@ -23,7 +25,7 @@ import { ProductThumb } from "@/components/app/product-thumb";
 import { StockBadge } from "@/components/app/status-badges";
 import { EmptyState } from "@/components/app/empty-state";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
 import { Badge } from "@/components/ui/badge";
@@ -46,7 +48,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { useApp, useAppData } from "@/components/providers/app-provider";
-import { formatCurrency, formatDate, formatNumber, normalizeText } from "@/lib/utils";
+import { formatCurrency, formatDate, formatNumber, initials, normalizeText } from "@/lib/utils";
 import { productMargin } from "@/lib/constants";
 import type { Product } from "@/lib/types";
 
@@ -72,6 +74,35 @@ export function ProductsView({
   const [deleteLoading, setDeleteLoading] = useState(false);
 
   const isAdmin = data.user.role === "admin";
+
+  const expiring = useMemo(() => {
+    const now = Date.now();
+    return data.products
+      .map((product) => ({
+        product,
+        days: product.expiryDate
+          ? Math.ceil((new Date(`${product.expiryDate}T12:00:00`).getTime() - now) / 86_400_000)
+          : null,
+      }))
+      .filter((item) => item.days !== null && item.days <= 30)
+      .sort((a, b) => (a.days ?? 999) - (b.days ?? 999))
+      .slice(0, 4);
+  }, [data.products]);
+
+  const runningOut = useMemo(() => {
+    return data.products
+      .filter((product) => product.stock <= product.minStock || product.stock === 0)
+      .map((product) => {
+        const sales = data.movements.filter((movement) => movement.productId === product.id && movement.type === "saida");
+        const units = sales.reduce((sum, movement) => sum + Math.abs(Number(movement.quantity)), 0);
+        const dates = sales.map((movement) => new Date(movement.createdAt).getTime());
+        const days = dates.length > 1 ? Math.max(1, Math.ceil((Math.max(...dates) - Math.min(...dates)) / 86_400_000)) : units ? 1 : 0;
+        const perDay = days ? units / days : 0;
+        return { product, units, days, perDay };
+      })
+      .sort((a, b) => b.perDay - a.perDay)
+      .slice(0, 4);
+  }, [data.products, data.movements]);
 
   const filtered = useMemo(() => {
     const term = normalizeText(query);
@@ -194,6 +225,75 @@ export function ProductsView({
           </>
         }
       />
+
+      {(expiring.length || runningOut.length) ? (
+        <div className="grid gap-4 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <CalendarClock className="size-4 text-[#c26a2e]" /> Perto do vencimento
+              </CardTitle>
+              <p className="text-[11px] text-muted-foreground">Validade em até 30 dias ou já vencida.</p>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {expiring.length ? (
+                <div className="divide-y divide-line">
+                  {expiring.map(({ product, days }) => (
+                    <Link key={product.id} href={`/produtos/${product.id}`} className="flex items-center gap-2.5 py-2.5 transition hover:text-brand-700">
+                      <ProductThumb src={product.imageUrl} name={product.name} size="xs" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[12px] font-semibold text-ink">{product.name}</span>
+                        <span className="block text-[10px] text-muted-foreground">Validade: {formatDate(product.expiryDate ?? "")}</span>
+                      </span>
+                      <Badge variant={(days ?? 0) < 0 ? "danger" : (days ?? 0) <= 7 ? "warning" : "outline"} className="shrink-0">
+                        {(days ?? 0) < 0 ? `Vencido há ${Math.abs(days ?? 0)}d` : days === 0 ? "Vence hoje" : `${days}d`}
+                      </Badge>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="py-3 text-[11.5px] text-muted-foreground">Nenhum produto perto da validade.</p>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <Flame className="size-4 text-brand-600" /> Acabando e giro de vendas
+              </CardTitle>
+              <p className="text-[11px] text-muted-foreground">Quanto tempo levou para vender e se o produto tem saída.</p>
+            </CardHeader>
+            <CardContent className="pt-0">
+              {runningOut.length ? (
+                <div className="divide-y divide-line">
+                  {runningOut.map(({ product, units, days, perDay }) => (
+                    <Link key={product.id} href={`/produtos/${product.id}`} className="flex flex-col gap-2 py-2.5 transition hover:text-brand-700 sm:flex-row sm:items-center">
+                      <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                        <ProductThumb src={product.imageUrl} name={product.name} size="xs" />
+                        <div className="min-w-0">
+                          <p className="truncate text-[12px] font-semibold text-ink">{product.name}</p>
+                          <p className="text-[10px] text-muted-foreground">
+                            {units > 0 ? `Vendeu ${formatNumber(units)} em ${days} ${days === 1 ? "dia" : "dias"}` : "Sem vendas registradas"} · saldo {formatNumber(product.stock)} {product.unit}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2 pl-8 sm:pl-0">
+                        <Badge variant={perDay >= 1 ? "success" : perDay > 0 ? "warning" : "outline"}>
+                          {perDay >= 1 ? "Vende rápido" : perDay > 0 ? "Giro bom" : "Parado"}
+                        </Badge>
+                        <ChevronRight className="size-4 text-muted-foreground" />
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="py-3 text-[11.5px] text-muted-foreground">Nenhum produto com estoque no mínimo.</p>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
 
       <Card className="p-3 sm:p-4">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -434,8 +534,8 @@ export function ProductsView({
                 const category = data.categories.find((item) => item.id === product.categoryId);
                 return (
                   <div key={product.id} className="flex items-center gap-3 p-3">
-                    <Link href={`/produtos/${product.id}`} className="shrink-0">
-                      <ProductThumb src={product.imageUrl} name={product.name} categoryColor={category?.color} />
+                    <Link href={`/produtos/${product.id}`} className="shrink-0" aria-label={`Ver ${product.name} (${initials(product.name)})`}>
+                      <ProductThumb src={product.imageUrl} name={product.name} categoryColor={category?.color} size="sm" />
                     </Link>
                     <div className="min-w-0 flex-1">
                       <Link href={`/produtos/${product.id}`} className="block truncate text-[12.5px] font-semibold text-ink">
