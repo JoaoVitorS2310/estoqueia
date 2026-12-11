@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   ArrowUpDown,
@@ -74,6 +74,11 @@ export function ProductsView({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [deleting, setDeleting] = useState<Product | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+
+  useEffect(() => {
+    setQuery(initialQuery);
+    setStatusFilter(["todos", "baixo", "esgotado", "ok"].includes(initialFilter) ? initialFilter : "todos");
+  }, [initialQuery, initialFilter]);
 
   const isAdmin = data.user.role === "admin";
 
