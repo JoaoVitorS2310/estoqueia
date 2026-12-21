@@ -67,7 +67,7 @@ import { signOut } from "@/lib/auth";
 import { resetDemoDb } from "@/lib/demo/db";
 import type { Category, Warehouse as WarehouseType } from "@/lib/types";
 
-export function SettingsView() {
+export function SettingsView({ initialTab }: { initialTab?: string }) {
   const data = useAppData();
   const { client, refresh, mode } = useApp();
   const router = useRouter();
@@ -375,7 +375,7 @@ export function SettingsView() {
         </div>
       ) : null}
 
-      <Tabs defaultValue={settingsTabs[0]?.value ?? "conta"} className="space-y-0">
+      <Tabs defaultValue={initialTab && settingsTabs.some((tab) => tab.value === initialTab) ? initialTab : (settingsTabs[0]?.value ?? "conta")} className="space-y-0">
         <TabsList className="h-auto w-full flex-wrap justify-start gap-1 p-1">
           {settingsTabs.map((tab) => (
             <TabsTrigger key={tab.value} value={tab.value} className="gap-1.5 px-2.5 text-[11.5px]">

@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   description: "Alertas, depósitos, categorias, exportação e privacidade da empresa.",
 };
 
-export default function SettingsPage() {
-  return <SettingsView />;
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ aba?: string }> }) {
+  const params = await searchParams;
+  return <SettingsView initialTab={params.aba} />;
 }

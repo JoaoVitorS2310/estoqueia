@@ -71,6 +71,7 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
   const data = useAppData();
   const { client, refresh } = useApp();
   const [kind, setKind] = useState(initialKind && TITLES[initialKind] ? initialKind : DEFAULT_KIND);
+  const invalidKind = !!initialKind && !TITLES[initialKind];
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -155,6 +156,14 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
     <div className="space-y-5">
       <PageHeader eyebrow="Central operacional" title={meta.title} description={meta.subtitle} backHref="/central"
         actions={<Button size="sm" onClick={openNew}><Plus className="size-3.5" /> Novo registro</Button>} />
+
+      {invalidKind ? (
+        <div className="rounded-xl border border-[#e8b7a8] bg-[#fdf3ef] p-4">
+          <p className="text-[12.5px] font-bold text-[#8d3524]">Tipo de registro “{initialKind}” não existe.</p>
+          <p className="mt-1 text-[11.5px] text-[#8d3524]/80">Escolha uma atividade válida na Central.</p>
+          <Button variant="outline" size="sm" className="mt-2" onClick={() => router.push("/central")}>Voltar à central</Button>
+        </div>
+      ) : null}
 
       <div className="grid gap-2.5 sm:grid-cols-3">
         {[

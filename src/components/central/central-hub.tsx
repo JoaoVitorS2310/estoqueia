@@ -356,7 +356,22 @@ function ReminderTool({ onClose, records, client, refresh }: { onClose: () => vo
             {records.map((record) => (
               <div key={record.id} className="flex items-center justify-between gap-2 py-2.5">
                 <div><p className="text-[12.5px] font-semibold text-ink">{record.title}</p><p className="text-[10px] text-muted-foreground">{record.dueDate ? new Date(`${record.dueDate}T12:00:00`).toLocaleDateString("pt-BR") : "Sem data"}</p></div>
-                <Button variant="ghost" size="sm" onClick={() => void client.deleteSystemRecord(record.id).then(() => refresh())}>Concluir</Button>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  disabled={record.status === "done"}
+                  onClick={() => void client.saveSystemRecord({
+                    id: record.id,
+                    kind: record.kind,
+                    title: record.title,
+                    data: record.data,
+                    status: "done",
+                    dueDate: record.dueDate,
+                    amount: record.amount,
+                  }).then(() => refresh())}
+                >
+                  {record.status === "done" ? "Concluído" : "Concluir"}
+                </Button>
               </div>
             ))}
           </div>
