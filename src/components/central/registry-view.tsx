@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, CheckCircle2, FileText, Gavel, Hash, Plus, ReceiptText, Search, Settings, Trash2, Wallet } from "lucide-react";
+import { ArrowRightLeft, Building2, CheckCircle2, FileText, Gavel, Hash, MapPin, Plus, ReceiptText, Search, Settings, Target, Trash2, Truck, UserRound, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +57,7 @@ const FILTERS = [
   { value: "done", label: "Concluídos" },
 ] as const;
 
-type BusinessAction = "confirm-order" | "convert-budget" | "pay" | "receive" | "open-panel" | "publish" | "use-empenho" | "set-cfop" | "open-period" | "next-number" | "apply";
+type BusinessAction = "confirm-order" | "convert-budget" | "pay" | "receive" | "open-panel" | "publish" | "use-empenho" | "set-cfop" | "open-period" | "next-number" | "apply" | "create-payable" | "schedule-delivery" | "create-salesplan" | "set-deadline" | "record-result";
 
 const ACTIONS: Record<string, { label: string; type: BusinessAction; icon: React.ComponentType<{ className?: string }>; done: RegExp }> = {
   order: { label: "Faturar e baixar estoque", type: "confirm-order", icon: ReceiptText, done: /faturado|concluíd/i },
@@ -73,6 +73,11 @@ const ACTIONS: Record<string, { label: string; type: BusinessAction; icon: React
   numbering: { label: "Usar próximo número", type: "next-number", icon: Hash, done: /^$/ },
   parameter: { label: "Aplicar", type: "apply", icon: Settings, done: /^$/ },
   "nf-parameter": { label: "Aplicar", type: "apply", icon: Settings, done: /^$/ },
+  supplier: { label: "Criar conta a pagar", type: "create-payable", icon: Building2, done: /^$/ },
+  carrier: { label: "Agendar entrega", type: "schedule-delivery", icon: Truck, done: /^$/ },
+  representative: { label: "Definir meta", type: "create-salesplan", icon: UserRound, done: /^$/ },
+  location: { label: "Definir prazo", type: "set-deadline", icon: MapPin, done: /^$/ },
+  salesplan: { label: "Registrar resultado", type: "record-result", icon: Target, done: /concluíd/i },
 };
 
 const ACTION_DESCRIPTIONS: Record<string, string> = {
@@ -83,6 +88,11 @@ const ACTION_DESCRIPTIONS: Record<string, string> = {
   "open-period": "Cria um registro aberto no livro fiscal para o período atual.",
   "next-number": "Avança a sequência e registra o número utilizado.",
   apply: "Marca o parâmetro como ativo e registra a data de aplicação.",
+  "create-payable": "Cria uma conta a pagar em aberto para este fornecedor, com vencimento em 7 dias.",
+  "schedule-delivery": "Cria um lembrete de entrega para esta transportadora, com prazo de 3 dias.",
+  "create-salesplan": "Cria uma meta de vendas em aberto para este representante no mês corrente.",
+  "set-deadline": "Define o prazo de entrega em dias úteis para esta localidade.",
+  "record-result": "Registra o valor realizado e conclui o plano de vendas.",
 };
 
 function isDone(record: SystemRecord) {
@@ -328,6 +338,45 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
       } else if (type === "apply") {
         await updateRecord(record, { status: "Ativo", data: { aplicadoEm: new Date().toISOString().slice(0, 10) } });
         toast.success("Parâmetro aplicado.");
+      } else if (type === "create-payable") {
+        const due = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+        await client.saveSystemRecord({
+          kind: "payable",
+          title: `Fornecimento — ${record.title}`,
+          data: { campo1: record.title, campo2: "Fornecimento/serviço a pagar" },
+          status: "Pendente",
+          dueDate: due,
+        });
+        toast.success("Conta a pagar criada para o fornecedor.");
+      } else if (type === "schedule-delivery") {
+        const due = new Date(Date.now() + 3 * 86400000).toISOString().slice(0, 10);
+        await client.saveSystemRecord({
+          kind: "reminder",
+          title: `Entrega — ${record.title}`,
+          data: { campo1: `Contato: ${String(record.data.campo2 ?? "não informado")}` },
+          status: "Pendente",
+          dueDate: due,
+        });
+        toast.success("Entrega agendada nos lembretes.");
+      } else if (type === "create-salesplan") {
+        const period = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date());
+        await client.saveSystemRecord({
+          kind: "salesplan",
+          title: `Meta — ${record.title}`,
+          data: { campo1: period, campo2: record.title, campo3: "Meta definida pelo representante" },
+          status: "Ativo",
+        });
+        toast.success("Meta de vendas criada.");
+      } else if (type === "set-deadline") {
+        const days = Number(actionAmount);
+        if (!Number.isFinite(days) || days <= 0) { toast.error("Informe um prazo em dias maior que zero."); return; }
+        await updateRecord(record, { status: "Ativo", data: { campo3: `${days} dias úteis`, prazoDefinidoEm: new Date().toISOString().slice(0, 10) } });
+        toast.success(`Prazo de ${days} dias úteis definido.`);
+      } else if (type === "record-result") {
+        const value = Number(actionAmount);
+        if (!Number.isFinite(value) || value <= 0) { toast.error("Informe o valor realizado."); return; }
+        await updateRecord(record, { status: "Concluído", data: { realizado: value, concluidoEm: new Date().toISOString().slice(0, 10) } });
+        toast.success("Resultado registrado e plano concluído.");
       }
       await refresh();
       setAction(null);
@@ -394,6 +443,9 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
                   {meta.fields.map((field, fieldIndex) => record.data[`campo${fieldIndex + 1}`] ? (
                     <p key={field} className="text-[11px] text-muted-foreground">{field}: {String(record.data[`campo${fieldIndex + 1}`])}</p>
                   ) : null)}
+                  {kind === "location" && record.data.prazoDefinidoEm ? (
+                    <p className="mt-1 text-[11px] font-bold text-brand-700">Prazo: {String(record.data.campo3 ?? "")}</p>
+                  ) : null}
                   {kind === "empenho" && record.data.saldo !== undefined ? (
                     <p className="mt-1 text-[11px] font-bold text-brand-700">Saldo disponível: {formatCurrency(Number(record.data.saldo))}</p>
                   ) : null}
@@ -500,6 +552,13 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
                   </Select>
                 </div>
               </>
+            ) : null}
+
+            {action && (action.type === "set-deadline" || action.type === "record-result") ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="action-value">{action.type === "set-deadline" ? "Prazo em dias úteis *" : "Valor realizado (R$) *"}</Label>
+                <Input id="action-value" value={actionAmount} onChange={(event) => setActionAmount(event.target.value)} inputMode="decimal" />
+              </div>
             ) : null}
 
             {action?.type === "use-empenho" ? (
