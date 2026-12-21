@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, CheckCircle2, FileText, Gavel, Plus, ReceiptText, Search, Trash2, Wallet } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, FileText, Gavel, Hash, Plus, ReceiptText, Search, Settings, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +57,7 @@ const FILTERS = [
   { value: "done", label: "Concluídos" },
 ] as const;
 
-type BusinessAction = "confirm-order" | "convert-budget" | "pay" | "receive" | "open-panel" | "publish" | "use-empenho";
+type BusinessAction = "confirm-order" | "convert-budget" | "pay" | "receive" | "open-panel" | "publish" | "use-empenho" | "set-cfop" | "open-period" | "next-number" | "apply";
 
 const ACTIONS: Record<string, { label: string; type: BusinessAction; icon: React.ComponentType<{ className?: string }>; done: RegExp }> = {
   order: { label: "Faturar e baixar estoque", type: "confirm-order", icon: ReceiptText, done: /faturado|concluíd/i },
@@ -68,6 +68,21 @@ const ACTIONS: Record<string, { label: string; type: BusinessAction; icon: React
   edital: { label: "Publicar edital", type: "publish", icon: FileText, done: /publicad/i },
   empenho: { label: "Registrar uso", type: "use-empenho", icon: Wallet, done: /liquidado|usado total/i },
   prepedido: { label: "Converter em pedido", type: "convert-budget", icon: ArrowRightLeft, done: /convertid/i },
+  cfop: { label: "Definir como padrão", type: "set-cfop", icon: FileText, done: /^$/ },
+  "fiscal-book": { label: "Abrir período", type: "open-period", icon: FileText, done: /^$/ },
+  numbering: { label: "Usar próximo número", type: "next-number", icon: Hash, done: /^$/ },
+  parameter: { label: "Aplicar", type: "apply", icon: Settings, done: /^$/ },
+  "nf-parameter": { label: "Aplicar", type: "apply", icon: Settings, done: /^$/ },
+};
+
+const ACTION_DESCRIPTIONS: Record<string, string> = {
+  "convert-budget": "Cria um novo pedido com os dados deste orçamento e marca o original como convertido.",
+  pay: "Marca esta conta como paga e registra a data.",
+  publish: "Marca o edital como publicado e registra a data.",
+  "set-cfop": "Define este CFOP como padrão nos parâmetros de nota fiscal.",
+  "open-period": "Cria um registro aberto no livro fiscal para o período atual.",
+  "next-number": "Avança a sequência e registra o número utilizado.",
+  apply: "Marca o parâmetro como ativo e registra a data de aplicação.",
 };
 
 function isDone(record: SystemRecord) {
@@ -268,6 +283,51 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
           data: { saldo: saldo - used, usado: Number(record.data.usado ?? 0) + used },
         });
         toast.success(`Uso de ${formatCurrency(used)} registrado no empenho.`);
+      } else if (type === "set-cfop") {
+        const code = String(record.data.campo1 ?? "").trim();
+        if (!code) { toast.error("Informe o código do CFOP."); return; }
+        const target = data.systemRecords.find((item) => item.kind === "nf-parameter" && item.data.campo1 === "cfop_saida");
+        if (target) {
+          await updateRecord(target, { status: "Ativo", data: { campo2: code, aplicadoEm: new Date().toISOString().slice(0, 10) } });
+        } else {
+          await client.saveSystemRecord({
+            kind: "nf-parameter",
+            title: "CFOP padrão de saída",
+            data: { campo1: "cfop_saida", campo2: code, campo3: "Aplicado pelo cadastro de CFOP" },
+            status: "Ativo",
+          });
+        }
+        toast.success(`CFOP ${code} definido como padrão nas notas fiscais.`);
+      } else if (type === "open-period") {
+        const period = new Intl.DateTimeFormat("pt-BR", { month: "long", year: "numeric" }).format(new Date());
+        const title = `Livro fiscal — ${period}`;
+        if (data.systemRecords.some((item) => item.kind === "fiscal-book" && item.title === title)) {
+          toast.error("Este período já está aberto no livro fiscal.");
+          return;
+        }
+        await client.saveSystemRecord({
+          kind: "fiscal-book",
+          title,
+          data: { campo1: period, campo2: "Apuração do período" },
+          status: "Em aberto",
+        });
+        toast.success("Período aberto no livro fiscal.");
+      } else if (type === "next-number") {
+        const raw = String(record.data.campo3 ?? "");
+        const current = Number(raw.replace(/\D/g, ""));
+        if (!Number.isFinite(current)) { toast.error("Número atual inválido."); return; }
+        const next = current + 1;
+        await updateRecord(record, {
+          data: {
+            campo3: String(next).padStart(raw.replace(/\D/g, "").length, "0"),
+            ultimoNumero: next,
+            usadoEm: new Date().toISOString().slice(0, 10),
+          },
+        });
+        toast.success(`Sequência avançada. Próximo número: ${next}.`);
+      } else if (type === "apply") {
+        await updateRecord(record, { status: "Ativo", data: { aplicadoEm: new Date().toISOString().slice(0, 10) } });
+        toast.success("Parâmetro aplicado.");
       }
       await refresh();
       setAction(null);
@@ -452,12 +512,8 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
               </>
             ) : null}
 
-            {action && action.type !== "confirm-order" && action.type !== "receive" && action.type !== "use-empenho" && action.type !== "open-panel" ? (
-              <p className="text-[12px] leading-relaxed text-muted-foreground">
-                {action.type === "convert-budget"
-                  ? "Cria um novo pedido com os dados deste orçamento e marca o original como convertido."
-                  : "Marca esta conta como paga e registra a data."}
-              </p>
+            {action && ACTION_DESCRIPTIONS[action.type] ? (
+              <p className="text-[12px] leading-relaxed text-muted-foreground">{ACTION_DESCRIPTIONS[action.type]}</p>
             ) : null}
           </DialogBody>
           <DialogFooter>
