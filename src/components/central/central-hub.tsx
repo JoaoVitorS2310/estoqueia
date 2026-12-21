@@ -23,6 +23,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
+import { AiAssistant } from "@/components/central/ai-assistant";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,7 +47,7 @@ const TONES: Record<HubModule["tone"], string> = {
   green: "bg-[#0e7c66] hover:bg-[#0b6a57]",
 };
 
-type Tool = "discounts" | "prices" | "calculator" | "reminders" | "calendar" | null;
+type Tool = "discounts" | "prices" | "calculator" | "reminders" | "calendar" | "assistant" | null;
 
 /** Avaliador restrito: apenas números, operadores + - * / e parênteses. */
 function evaluateExpression(input: string): number {
@@ -225,6 +226,7 @@ export function CentralHub() {
       {tool === "calculator" ? <CalculatorTool onClose={() => setTool(null)} /> : null}
       {tool === "reminders" ? <ReminderTool onClose={() => setTool(null)} records={data.systemRecords.filter((r) => r.kind === "reminder")} client={client} refresh={refresh} /> : null}
       {tool === "calendar" ? <CalendarTool onClose={() => setTool(null)} records={data.systemRecords.filter((r) => r.kind === "reminder" || r.kind === "payable" || r.kind === "receivable")} /> : null}
+      {tool === "assistant" ? <AiAssistant onClose={() => setTool(null)} /> : null}
     </div>
   );
 }

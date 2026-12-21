@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient } from "@supabase/ssr";
-import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
+import { isDemoMode, isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env";
+import { createSeedDatabase } from "@/lib/demo/seed";
 
 const PROTECTED = [
   "/dashboard",
@@ -35,10 +36,43 @@ function hasInvalidDetailId(pathname: string) {
   }
 }
 
+function hasUnknownDemoDetailId(pathname: string, createdIds?: string) {
+  const match = DETAIL_ROUTE_RE.exec(pathname);
+  if (!match) return false;
+  const raw = match[2];
+  if (RESERVED_DETAIL_IDS.has(raw)) return false;
+  let id: string;
+  try {
+    id = decodeURIComponent(raw);
+  } catch {
+    return true;
+  }
+  if (!UUID_RE.test(id)) return false;
+
+  let created: string[] = [];
+  if (createdIds) {
+    try {
+      const parsed: unknown = JSON.parse(decodeURIComponent(createdIds));
+      if (Array.isArray(parsed)) created = parsed.filter((item): item is string => typeof item === "string");
+    } catch {
+      created = [];
+    }
+  }
+  if (created.includes(id)) return false;
+
+  const seed = createSeedDatabase();
+  return match[1] === "produtos"
+    ? !seed.products.some((product) => product.id === id)
+    : !seed.invoices.some((invoice) => invoice.id === id);
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
-  if (hasInvalidDetailId(pathname)) {
+  if (
+    hasInvalidDetailId(pathname) ||
+    (isDemoMode() && hasUnknownDemoDetailId(pathname, request.cookies.get("estoqueia.demo.ids")?.value))
+  ) {
     const notFound = NextResponse.rewrite(new URL("/_not-found", request.url), {
       status: 404,
     });

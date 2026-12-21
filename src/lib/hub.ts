@@ -98,6 +98,7 @@ export const HUB_MODULES: HubModule[] = [
     items: [
       { label: "Ler nota fiscal", href: "/notas/nova" },
       { label: "Cadastrar produto", href: "/produtos/novo" },
+      { label: "Assistente de estoque", tool: "assistant" },
     ],
   },
   {

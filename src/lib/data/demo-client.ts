@@ -21,6 +21,7 @@ import type { DataClient, ImportCommitItem, LoadResult } from "@/lib/data/client
 import {
   mutateDemoDb,
   readDemoDb,
+  rememberDemoId,
   resetDemoDb,
 } from "@/lib/demo/db";
 import { endDemoSession } from "@/lib/demo/session";
@@ -246,6 +247,7 @@ export const demoClient: DataClient = {
     return mutateDemoDb((db) => {
       assertUnique(db, input.sku, input.barcode ?? null);
       const product = buildProduct(db, input);
+      rememberDemoId(product.id);
       const initialStock = Number(input.stock ?? 0);
       db.products.push(product);
       if (initialStock > 0) {
@@ -663,6 +665,7 @@ export const demoClient: DataClient = {
 
     return mutateDemoDb((db) => {
       const invoiceId = uid();
+      rememberDemoId(invoiceId);
       const now = new Date().toISOString();
       const total = review.items.reduce(
         (sum, item) => sum + Number(item.quantity) * Number(item.unitPrice),

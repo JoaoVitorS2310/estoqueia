@@ -75,6 +75,25 @@ export function subscribeDemoDb(callback: () => void) {
   };
 }
 
+const IDS_COOKIE = "estoqueia.demo.ids";
+
+/** Registra IDs criados no demo para que o servidor possa devolver 404 real só para IDs inexistentes. */
+export function rememberDemoId(id: string) {
+  if (!canUseStorage()) return;
+  try {
+    const found = document.cookie
+      .split("; ")
+      .find((item) => item.startsWith(`${IDS_COOKIE}=`));
+    let ids: string[] = [];
+    if (found) ids = JSON.parse(decodeURIComponent(found.slice(IDS_COOKIE.length + 1))) as string[];
+    if (!Array.isArray(ids)) ids = [];
+    if (!ids.includes(id)) ids.push(id);
+    document.cookie = `${IDS_COOKIE}=${encodeURIComponent(JSON.stringify(ids.slice(-200)))}; path=/; max-age=31536000; samesite=lax`;
+  } catch {
+    // Cookies são apenas um apoio; a falha não impede o uso do demo.
+  }
+}
+
 export function newId(prefix = "x") {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
     return `${prefix}-${crypto.randomUUID()}`;
