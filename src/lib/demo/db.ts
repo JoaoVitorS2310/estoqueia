@@ -27,6 +27,12 @@ export function readDemoDb(): DemoDb {
       return seeded;
     }
     if (!Array.isArray(parsed.customers)) parsed.customers = [];
+    if (!Array.isArray((parsed as unknown as { debts?: unknown[] }).debts)) {
+      (parsed as unknown as { debts: unknown[] }).debts = [];
+    }
+    if (!Array.isArray((parsed as unknown as { systemRecords?: unknown[] }).systemRecords)) {
+      (parsed as unknown as { systemRecords: unknown[] }).systemRecords = [];
+    }
     return parsed;
   } catch {
     return createSeedDatabase();

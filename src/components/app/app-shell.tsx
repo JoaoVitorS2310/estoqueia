@@ -11,6 +11,7 @@ import {
   CircleHelp,
   FileUp,
   LayoutDashboard,
+  LayoutGrid,
   LogOut,
   Menu,
   Package,
@@ -20,6 +21,7 @@ import {
   ShieldCheck,
   Sparkles,
   Users,
+  Wallet,
 } from "lucide-react";
 import { Logo, LogoMark } from "@/components/brand/logo";
 import { Avatar } from "@/components/ui/avatar";
@@ -41,7 +43,10 @@ import { cn } from "@/lib/utils";
 const NAV = [
   {
     label: "Visão geral",
-    items: [{ href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }],
+    items: [
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/central", label: "Central", icon: LayoutGrid },
+    ],
   },
   {
     label: "Estoque",
@@ -49,6 +54,7 @@ const NAV = [
       { href: "/produtos", label: "Produtos", icon: Package },
       { href: "/movimentacoes", label: "Movimentações", icon: ArrowLeftRight },
       { href: "/clientes", label: "Clientes", icon: Users },
+      { href: "/clientes/devedores", label: "Devedores / Fiado", icon: Wallet },
       { href: "/notas", label: "Notas fiscais", icon: ReceiptText },
     ],
   },
@@ -360,6 +366,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {[
             { href: "/notas/nova", label: "Nova nota por foto", icon: ScanBarcode },
             { href: "/importar", label: "Importar estoque", icon: FileUp },
+            { href: "/clientes/devedores", label: "Devedores / Fiado", icon: Wallet },
             { href: "/equipe", label: "Equipe", icon: Users, adminOnly: true },
             { href: "/configuracoes", label: "Configurações", icon: Settings },
             { href: "/privacidade", label: "Privacidade e LGPD", icon: ShieldCheck },

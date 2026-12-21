@@ -185,6 +185,27 @@ export type ProductInput = {
   gallery?: string[];
 };
 
+export type SystemRecord = {
+  id: string;
+  companyId: string;
+  kind: string;
+  title: string;
+  data: Record<string, string | number | boolean | null>;
+  status: string | null;
+  dueDate: string | null;
+  amount: number | null;
+  createdAt: string;
+};
+
+export type SystemRecordInput = {
+  kind: string;
+  title: string;
+  data?: Record<string, string | number | boolean | null>;
+  status?: string | null;
+  dueDate?: string | null;
+  amount?: number | null;
+};
+
 export type MovementInput = {
   productId: string;
   type: MovementType;
@@ -323,4 +344,41 @@ export type DashboardMetrics = {
   totalProducts: number;
   entries: number;
   exits: number;
+};
+
+export type DebtStatus = "open" | "paid";
+
+export type CustomerDebt = {
+  id: string;
+  companyId: string;
+  customerId: string | null;
+  customerName: string;
+  description: string | null;
+  amount: number;
+  dueDate: string | null;
+  paidAt: string | null;
+  status: DebtStatus;
+  notes: string | null;
+  createdAt: string;
+};
+
+export type CustomerDebtInput = {
+  customerId?: string | null;
+  customerName: string;
+  description?: string | null;
+  amount: number;
+  dueDate?: string | null;
+  notes?: string | null;
+};
+
+export type DebtExtraction = {
+  debts: Array<{
+    customerName: string;
+    amount: number;
+    dueDate: string | null;
+    description: string | null;
+    phone: string | null;
+    document: string | null;
+  }>;
+  warnings?: string[];
 };

@@ -4,8 +4,12 @@ import type {
   CompanySettings,
   CurrentUser,
   Customer,
+  CustomerDebt,
+  CustomerDebtInput,
   CustomerInput,
   DuplicateStrategy,
+  SystemRecord,
+  SystemRecordInput,
   ImportCommitResult,
   Invite,
   Invoice,
@@ -29,6 +33,8 @@ export type LoadResult = {
   warehouses: Warehouse[];
   movements: Movement[];
   customers: Customer[];
+  debts: CustomerDebt[];
+  systemRecords: SystemRecord[];
   invoices: Invoice[];
   invoiceItems: InvoiceItem[];
   members: Membership[];
@@ -75,6 +81,14 @@ export interface DataClient {
   updateCustomer(id: string, input: CustomerInput): Promise<void>;
   deleteCustomer(id: string): Promise<void>;
   importCustomers(items: CustomerInput[]): Promise<{ created: number; skipped: number }>;
+  createDebt(input: CustomerDebtInput): Promise<CustomerDebt>;
+  updateDebt(id: string, input: Partial<CustomerDebtInput> & { status?: "open" | "paid" }): Promise<void>;
+  markDebtPaid(id: string, paid: boolean): Promise<void>;
+  deleteDebt(id: string): Promise<void>;
+  importDebts(items: CustomerDebtInput[]): Promise<{ created: number; skipped: number }>;
+  listSystemRecords(kind?: string): Promise<SystemRecord[]>;
+  saveSystemRecord(input: SystemRecordInput & { id?: string }): Promise<SystemRecord>;
+  deleteSystemRecord(id: string): Promise<void>;
   commitInvoice(review: InvoiceReview): Promise<{
     invoiceId: string;
     created: number;

@@ -7,7 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAppData } from "@/components/providers/app-provider";
-import { formatCurrency, formatDateTime, formatNumber } from "@/lib/utils";
+import { formatCurrency, formatDate, formatDateTime, formatNumber } from "@/lib/utils";
 
 export function CustomerDetailView({ id }: { id: string }) {
   const data = useAppData();
@@ -29,6 +29,12 @@ export function CustomerDetailView({ id }: { id: string }) {
   const units = sales.reduce((sum, movement) => sum + Math.abs(Number(movement.quantity)), 0);
   const last = sales[0];
 
+  const debts = (data.debts ?? []).filter(
+    (d) => d.customerId === id || (!d.customerId && d.customerName && customer.name && d.customerName.toLowerCase() === customer.name.toLowerCase()),
+  );
+  const openDebts = debts.filter((d) => d.status === "open");
+  const openDebtTotal = openDebts.reduce((sum, d) => sum + Number(d.amount || 0), 0);
+
   const byProduct = new Map<string, { name: string; units: number; value: number }>();
   for (const sale of sales) {
     const current = byProduct.get(sale.productId) ?? { name: sale.productName, units: 0, value: 0 };
@@ -48,10 +54,11 @@ export function CustomerDetailView({ id }: { id: string }) {
         actions={<Badge variant={sales.length ? "success" : "outline"}>{sales.length ? `${sales.length} ${sales.length === 1 ? "compra" : "compras"}` : "Sem compras"}</Badge>}
       />
 
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
         <Card><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Compras registradas</p><p className="num mt-1 text-2xl font-extrabold text-ink">{sales.length}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Total gasto</p><p className="num mt-1 text-2xl font-extrabold text-ink">{formatCurrency(total)}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Itens comprados</p><p className="num mt-1 text-2xl font-extrabold text-ink">{formatNumber(units)}</p></CardContent></Card>
+        <Card className={openDebtTotal > 0 ? "border-[#ecd9a8] bg-[#fffaf0]" : ""}><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Devendo (em aberto)</p><p className="num mt-1 text-2xl font-extrabold text-ink">{formatCurrency(openDebtTotal)}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{openDebts.length} {openDebts.length === 1 ? "lançamento" : "lançamentos"}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Última compra</p><p className="mt-1 text-[13px] font-bold text-ink">{last ? formatDateTime(last.createdAt) : "—"}</p></CardContent></Card>
       </div>
 
@@ -70,6 +77,39 @@ export function CustomerDetailView({ id }: { id: string }) {
           </CardContent>
         </Card>
       ) : null}
+
+      <Card>
+        <CardHeader className="flex-row items-center justify-between gap-2 pb-2">
+          <CardTitle className="text-base">Fiado / Dívidas</CardTitle>
+          <Button asChild variant="outline" size="sm"><Link href="/clientes/devedores">Abrir devedores</Link></Button>
+        </CardHeader>
+        <CardContent className="pt-0">
+          {debts.length ? (
+            <div className="divide-y divide-line">
+              {debts.map((debt) => (
+                <div key={debt.id} className="flex flex-col gap-1.5 py-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-[12.5px] font-bold text-ink">{debt.description || "Sem descrição"}</p>
+                    <p className="text-[10.5px] text-muted-foreground">
+                      {debt.dueDate ? ("Vence/em: " + formatDate(debt.dueDate)) : ("Lançado em " + formatDate(debt.createdAt))}
+                      {debt.paidAt ? (" • Pago em " + formatDate(debt.paidAt)) : ""}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className={"num text-[12px] font-bold " + (debt.status === "paid" ? "text-emerald-700" : "text-ink")}>{formatCurrency(debt.amount)}</span>
+                    <Badge variant={debt.status === "paid" ? "success" : "warning"}>{debt.status === "paid" ? "Pago" : "Em aberto"}</Badge>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="rounded-xl border border-dashed border-line p-6 text-center">
+              <p className="text-[12px] font-semibold text-ink">Nenhuma dívida registrada para este cliente.</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Use a tela de Devedores para lançar ou importar por PDF.</p>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-base">Histórico de compras</CardTitle></CardHeader>

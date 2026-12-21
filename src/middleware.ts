@@ -4,6 +4,7 @@ import { isSupabaseConfigured, SUPABASE_ANON_KEY, SUPABASE_URL } from "@/lib/env
 
 const PROTECTED = [
   "/dashboard",
+  "/central",
   "/produtos",
   "/movimentacoes",
   "/clientes",

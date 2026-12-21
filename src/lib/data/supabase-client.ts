@@ -2,6 +2,7 @@ import type {
   Category,
   CompanySettings,
   Customer,
+  CustomerDebtInput,
   CustomerInput,
   DuplicateStrategy,
   ImportCommitResult,
@@ -15,6 +16,8 @@ import type {
   ProductInput,
   Profile,
   Role,
+  SystemRecord,
+  SystemRecordInput,
   Warehouse,
 } from "@/lib/types";
 import type { DataClient, ImportCommitItem, LoadResult } from "@/lib/data/client";
@@ -91,6 +94,20 @@ function mapProfile(row: Row): Profile {
     email: String(row.email ?? ""),
     phone: row.phone ? String(row.phone) : null,
     avatarUrl: row.avatar_url ? String(row.avatar_url) : null,
+    createdAt: String(row.created_at),
+  };
+}
+
+function mapSystemRecord(row: Row): SystemRecord {
+  return {
+    id: String(row.id),
+    companyId: String(row.company_id),
+    kind: String(row.kind),
+    title: String(row.title),
+    data: (row.data ?? {}) as Record<string, string | number | boolean | null>,
+    status: row.status ? String(row.status) : null,
+    dueDate: row.due_date ? String(row.due_date).slice(0, 10) : null,
+    amount: row.amount !== null && row.amount !== undefined ? Number(row.amount) : null,
     createdAt: String(row.created_at),
   };
 }
@@ -271,6 +288,7 @@ export class SupabaseDataClient implements DataClient {
       settingsRes,
       customersRes,
       invitesRes,
+      systemRecordsRes,
     ] = await Promise.all([
       client.from("memberships").select("*").eq("company_id", companyId),
       client.from("categories").select("*").eq("company_id", companyId).order("name"),
@@ -313,6 +331,7 @@ export class SupabaseDataClient implements DataClient {
         .eq("company_id", companyId)
         .eq("status", "pending")
         .order("created_at", { ascending: false }),
+      client.from("system_records").select("*").eq("company_id", companyId).order("created_at", { ascending: false }),
     ]);
 
     const firstError = [
@@ -327,6 +346,7 @@ export class SupabaseDataClient implements DataClient {
       settingsRes.error,
       customersRes.error,
       invitesRes.error,
+      systemRecordsRes.error,
     ].find(Boolean);
     if (firstError) friendlyDbError(firstError);
 
@@ -432,6 +452,33 @@ export class SupabaseDataClient implements DataClient {
         : warehouses.find((w) => w.isDefault)?.id ?? warehouses[0]?.id ?? null,
     };
 
+    let debts: LoadResult["debts"] = [];
+    try {
+      const { data: debtsData, error: debtsError } = await client
+        .from("customer_debts")
+        .select("*")
+        .eq("company_id", companyId)
+        .order("created_at", { ascending: false })
+        .limit(1000);
+      if (!debtsError && Array.isArray(debtsData)) {
+        debts = (debtsData as Row[]).map((row) => ({
+          id: String(row.id),
+          companyId: String(row.company_id),
+          customerId: row.customer_id ? String(row.customer_id) : null,
+          customerName: String(row.customer_name ?? "Cliente"),
+          description: row.description ? String(row.description) : null,
+          amount: Number(row.amount ?? 0),
+          dueDate: row.due_date ? String(row.due_date) : null,
+          paidAt: row.paid_at ? String(row.paid_at) : null,
+          status: row.status === "paid" ? ("paid" as const) : ("open" as const),
+          notes: row.notes ? String(row.notes) : null,
+          createdAt: String(row.created_at ?? new Date().toISOString()),
+        }));
+      }
+    } catch {
+      debts = [];
+    }
+
     return {
       user: {
         id: user.id,
@@ -464,11 +511,13 @@ export class SupabaseDataClient implements DataClient {
         notes: row.notes ? String(row.notes) : null,
         createdAt: String(row.created_at),
       })),
+      debts,
       invoices,
       invoiceItems,
       members,
       invites: ((invitesRes.data ?? []) as Row[]).map(mapInvite),
       settings,
+      systemRecords: ((systemRecordsRes.data ?? []) as Row[]).map(mapSystemRecord),
     };
   }
 
@@ -768,6 +817,7 @@ export class SupabaseDataClient implements DataClient {
         document: item.document?.trim() || null,
         phone: item.phone?.trim() || null,
         email: item.email?.trim() || null,
+        notes: item.notes?.trim() || null,
         created_by: user.data.user?.id,
       }))
       .filter((row) => {
@@ -783,6 +833,112 @@ export class SupabaseDataClient implements DataClient {
       if (error) friendlyDbError(error);
     }
     return { created: rows.length, skipped: items.length - rows.length };
+  }
+
+  async createDebt(input: CustomerDebtInput) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const name = input.customerName?.trim();
+    if (!name || name.length < 2) throw new Error("Informe o nome do cliente.");
+    const amount = Number(input.amount);
+    if (!(amount > 0)) throw new Error("Informe um valor maior que zero.");
+
+    let customerId = input.customerId ?? null;
+    if (!customerId) {
+      const { data: existing } = await client
+        .from("customers")
+        .select("id,name")
+        .eq("company_id", companyId)
+        .ilike("name", name)
+        .maybeSingle();
+      if (existing?.id) customerId = String(existing.id);
+      else {
+        const { data: createdCustomer, error: customerError } = await client
+          .from("customers")
+          .insert({ company_id: companyId, name })
+          .select("id")
+          .single();
+        if (customerError) friendlyDbError(customerError);
+        customerId = String(createdCustomer.id);
+      }
+    }
+
+    const payload = {
+      company_id: companyId,
+      customer_id: customerId,
+      customer_name: name,
+      description: input.description?.trim() || null,
+      amount: Number(amount.toFixed(2)),
+      due_date: input.dueDate || null,
+      status: "open",
+      paid_at: null,
+      notes: input.notes?.trim() || null,
+    };
+    const { data, error } = await client.from("customer_debts").insert(payload).select("*").single();
+    if (error) friendlyDbError(error);
+    return {
+      id: String(data.id),
+      companyId: String(data.company_id),
+      customerId: data.customer_id ? String(data.customer_id) : null,
+      customerName: String(data.customer_name ?? name),
+      description: data.description ? String(data.description) : null,
+      amount: Number(data.amount ?? amount),
+      dueDate: data.due_date ? String(data.due_date) : null,
+      paidAt: data.paid_at ? String(data.paid_at) : null,
+      status: data.status === "paid" ? ("paid" as const) : ("open" as const),
+      notes: data.notes ? String(data.notes) : null,
+      createdAt: String(data.created_at ?? new Date().toISOString()),
+    };
+  }
+
+  async updateDebt(id: string, input: Partial<CustomerDebtInput> & { status?: "open" | "paid" }) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const patch: Record<string, unknown> = {};
+    if (input.customerName !== undefined) patch.customer_name = input.customerName.trim();
+    if (input.customerId !== undefined) patch.customer_id = input.customerId || null;
+    if (input.description !== undefined) patch.description = input.description?.trim() || null;
+    if (input.amount !== undefined) patch.amount = Number(Number(input.amount).toFixed(2));
+    if (input.dueDate !== undefined) patch.due_date = input.dueDate || null;
+    if (input.notes !== undefined) patch.notes = input.notes?.trim() || null;
+    if (input.status !== undefined) {
+      patch.status = input.status;
+      patch.paid_at = input.status === "paid" ? new Date().toISOString() : null;
+    }
+    const { error } = await client.from("customer_debts").update(patch).eq("id", id).eq("company_id", companyId);
+    if (error) friendlyDbError(error);
+  }
+
+  async markDebtPaid(id: string, paid: boolean) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const { error } = await client
+      .from("customer_debts")
+      .update({ status: paid ? "paid" : "open", paid_at: paid ? new Date().toISOString() : null })
+      .eq("id", id)
+      .eq("company_id", companyId);
+    if (error) friendlyDbError(error);
+  }
+
+  async deleteDebt(id: string) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const { error } = await client.from("customer_debts").delete().eq("id", id).eq("company_id", companyId);
+    if (error) friendlyDbError(error);
+  }
+
+  async importDebts(items: CustomerDebtInput[]) {
+    let created = 0;
+    let skipped = 0;
+    for (const item of items) {
+      try {
+        await this.createDebt(item);
+        created += 1;
+      } catch {
+        skipped += 1;
+      }
+    }
+    return { created, skipped };
   }
 
   async commitInvoice(review: InvoiceReview) {
@@ -1014,6 +1170,62 @@ export class SupabaseDataClient implements DataClient {
     if (error) throw new Error("Não foi possível enviar o arquivo da nota.");
     const { data } = await client.storage.from("invoice-files").createSignedUrl(path, 3600);
     return { url: data?.signedUrl ?? null, path };
+  }
+
+  async listSystemRecords(kind?: string) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    let query = client.from("system_records").select("*").eq("company_id", companyId);
+    if (kind) query = query.eq("kind", kind);
+    const { data, error } = await query.order("created_at", { ascending: false });
+    if (error) friendlyDbError(error);
+    return ((data ?? []) as Row[]).map(mapSystemRecord);
+  }
+
+  async saveSystemRecord(input: SystemRecordInput & { id?: string }) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const user = await client.auth.getUser();
+    if (input.id) {
+      const { data, error } = await client
+        .from("system_records")
+        .update({
+          title: input.title.trim() || "Sem título",
+          data: input.data ?? {},
+          status: input.status ?? null,
+          due_date: input.dueDate ?? null,
+          amount: input.amount ?? null,
+        })
+        .eq("id", input.id)
+        .eq("company_id", companyId)
+        .select("*")
+        .single();
+      if (error) friendlyDbError(error);
+      return mapSystemRecord(data as Row);
+    }
+    const { data, error } = await client
+      .from("system_records")
+      .insert({
+        company_id: companyId,
+        kind: input.kind,
+        title: input.title.trim() || "Sem título",
+        data: input.data ?? {},
+        status: input.status ?? null,
+        due_date: input.dueDate ?? null,
+        amount: input.amount ?? null,
+        created_by: user.data.user?.id,
+      })
+      .select("*")
+      .single();
+    if (error) friendlyDbError(error);
+    return mapSystemRecord(data as Row);
+  }
+
+  async deleteSystemRecord(id: string) {
+    const client = sb();
+    const { companyId } = this.requireContext();
+    const { error } = await client.from("system_records").delete().eq("id", id).eq("company_id", companyId);
+    if (error) friendlyDbError(error);
   }
 
   async exportData() {

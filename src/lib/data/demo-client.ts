@@ -227,6 +227,10 @@ export const demoClient: DataClient = {
       warehouses: db.warehouses,
       movements: db.movements,
       customers: db.customers,
+      debts: [...(db.debts ?? [])].sort((a, b) => {
+        if (a.status !== b.status) return a.status === "open" ? -1 : 1;
+        return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+      }),
       invoices: db.invoices,
       invoiceItems: db.invoiceItems,
       members: db.memberships
@@ -234,6 +238,7 @@ export const demoClient: DataClient = {
         .sort((a, b) => (a.role === "admin" ? -1 : b.role === "admin" ? 1 : 0)),
       invites: db.invites.filter((i) => i.status === "pending"),
       settings: db.settings,
+      systemRecords: [...(db.systemRecords ?? [])].sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
     };
   },
 
@@ -443,12 +448,208 @@ export const demoClient: DataClient = {
           document,
           phone: input.phone?.trim() || null,
           email: input.email?.trim() || null,
-          notes: null,
+          notes: input.notes?.trim() || null,
           createdAt: new Date().toISOString(),
         });
         created += 1;
       }
       return { created, skipped };
+    });
+  },
+
+  async createDebt(input) {
+    return mutateDemoDb((db) => {
+      const name = input.customerName?.trim();
+      if (!name || name.length < 2) fail("Informe o nome do cliente.");
+      const amount = Number(input.amount);
+      if (!(amount > 0)) fail("Informe um valor maior que zero.");
+
+      let customerId = input.customerId ?? null;
+      if (customerId && !db.customers.some((c) => c.id === customerId)) customerId = null;
+      if (!customerId) {
+        const existing = db.customers.find((c) => normalizeText(c.name) === normalizeText(name));
+        if (existing) customerId = existing.id;
+        else {
+          const customer = {
+            id: uid(),
+            companyId: db.company.id,
+            name,
+            document: null,
+            phone: null,
+            email: null,
+            notes: null,
+            createdAt: new Date().toISOString(),
+          };
+          db.customers.push(customer);
+          customerId = customer.id;
+        }
+      }
+
+      const debt = {
+        id: uid(),
+        companyId: db.company.id,
+        customerId,
+        customerName: name,
+        description: input.description?.trim() || null,
+        amount: Number(amount.toFixed(2)),
+        dueDate: input.dueDate || null,
+        paidAt: null,
+        status: "open" as const,
+        notes: input.notes?.trim() || null,
+        createdAt: new Date().toISOString(),
+      };
+      if (!Array.isArray(db.debts)) db.debts = [];
+      db.debts.unshift(debt);
+      return debt;
+    });
+  },
+
+  async updateDebt(id, input) {
+    mutateDemoDb((db) => {
+      const debt = (db.debts ?? []).find((item) => item.id === id);
+      if (!debt) fail("Dívida não encontrada.");
+      if (input.customerName !== undefined) {
+        const name = input.customerName.trim();
+        if (name.length < 2) fail("Informe o nome do cliente.");
+        debt.customerName = name;
+      }
+      if (input.customerId !== undefined) debt.customerId = input.customerId || null;
+      if (input.description !== undefined) debt.description = input.description?.trim() || null;
+      if (input.amount !== undefined) {
+        const amount = Number(input.amount);
+        if (!(amount > 0)) fail("Informe um valor maior que zero.");
+        debt.amount = Number(amount.toFixed(2));
+      }
+      if (input.dueDate !== undefined) debt.dueDate = input.dueDate || null;
+      if (input.notes !== undefined) debt.notes = input.notes?.trim() || null;
+      if (input.status !== undefined) {
+        debt.status = input.status;
+        debt.paidAt = input.status === "paid" ? debt.paidAt ?? new Date().toISOString() : null;
+      }
+    });
+  },
+
+  async markDebtPaid(id, paid) {
+    mutateDemoDb((db) => {
+      const debt = (db.debts ?? []).find((item) => item.id === id);
+      if (!debt) fail("Dívida não encontrada.");
+      debt.status = paid ? "paid" : "open";
+      debt.paidAt = paid ? new Date().toISOString() : null;
+    });
+  },
+
+  async deleteDebt(id) {
+    mutateDemoDb((db) => {
+      const list = db.debts ?? [];
+      const index = list.findIndex((item) => item.id === id);
+      if (index < 0) fail("Dívida não encontrada.");
+      list.splice(index, 1);
+      db.debts = list;
+    });
+  },
+
+  async importDebts(items) {
+    return mutateDemoDb((db) => {
+      if (!Array.isArray(db.debts)) db.debts = [];
+      let created = 0;
+      let skipped = 0;
+      for (const input of items) {
+        const name = input.customerName?.trim();
+        const amount = Number(input.amount);
+        if (!name || name.length < 2 || !(amount > 0)) {
+          skipped += 1;
+          continue;
+        }
+        let customerId = input.customerId ?? null;
+        if (!customerId) {
+          const existing = db.customers.find((c) => normalizeText(c.name) === normalizeText(name));
+          if (existing) customerId = existing.id;
+          else {
+            const customer = {
+              id: uid(),
+              companyId: db.company.id,
+              name,
+              document: null,
+              phone: null,
+              email: null,
+              notes: null,
+              createdAt: new Date().toISOString(),
+            };
+            db.customers.push(customer);
+            customerId = customer.id;
+          }
+        }
+        const duplicate = db.debts.some(
+          (d) =>
+            (d.customerId && customerId && d.customerId === customerId) ||
+            (normalizeText(d.customerName) === normalizeText(name) &&
+              Math.abs(Number(d.amount) - amount) < 0.01 &&
+              (d.dueDate ?? "") === (input.dueDate ?? "") &&
+              d.status === "open"),
+        );
+        if (duplicate) {
+          skipped += 1;
+          continue;
+        }
+        db.debts.unshift({
+          id: uid(),
+          companyId: db.company.id,
+          customerId,
+          customerName: name,
+          description: input.description?.trim() || null,
+          amount: Number(amount.toFixed(2)),
+          dueDate: input.dueDate || null,
+          paidAt: null,
+          status: "open",
+          notes: input.notes?.trim() || null,
+          createdAt: new Date().toISOString(),
+        });
+        created += 1;
+      }
+      return { created, skipped };
+    });
+  },
+
+  async listSystemRecords(kind) {
+    const records = readDemoDb().systemRecords ?? [];
+    return records
+      .filter((record) => !kind || record.kind === kind)
+      .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  },
+
+  async saveSystemRecord(input) {
+    return mutateDemoDb((db) => {
+      const now = new Date().toISOString();
+      if (input.id) {
+        const record = (db.systemRecords ?? []).find((item) => item.id === input.id);
+        if (!record) fail("Registro não encontrado.");
+        record.title = input.title.trim() || record.title;
+        record.data = input.data ?? record.data;
+        record.status = input.status ?? record.status;
+        record.dueDate = input.dueDate ?? record.dueDate;
+        record.amount = input.amount ?? record.amount;
+        return record;
+      }
+      const record = {
+        id: uid(),
+        companyId: db.company.id,
+        kind: input.kind,
+        title: input.title.trim() || "Sem título",
+        data: input.data ?? {},
+        status: input.status ?? null,
+        dueDate: input.dueDate ?? null,
+        amount: input.amount ?? null,
+        createdAt: now,
+      };
+      db.systemRecords = db.systemRecords ?? [];
+      db.systemRecords.push(record);
+      return record;
+    });
+  },
+
+  async deleteSystemRecord(id) {
+    mutateDemoDb((db) => {
+      db.systemRecords = (db.systemRecords ?? []).filter((item) => item.id !== id);
     });
   },
 
@@ -815,6 +1016,10 @@ export const demoClient: DataClient = {
       warehouses: db.warehouses,
       movements: db.movements,
       customers: db.customers,
+      debts: [...(db.debts ?? [])].sort((a, b) => {
+        if (a.status !== b.status) return a.status === "open" ? -1 : 1;
+        return (b.createdAt ?? "").localeCompare(a.createdAt ?? "");
+      }),
       invoices: db.invoices,
       invoiceItems: db.invoiceItems,
       settings: db.settings,

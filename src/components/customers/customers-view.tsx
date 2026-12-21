@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
-import { FileUp, Pencil, Plus, Search, Trash2, Users } from "lucide-react";
+import { FileUp, Pencil, Plus, Search, Trash2, Users, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -40,6 +40,7 @@ export function CustomersView() {
   const [deleting, setDeleting] = useState<Customer | null>(null);
 
   const history = useMemo(() => data.movements.filter((movement) => movement.type === "saida" && movement.customerId), [data.movements]);
+  const debts = data.debts ?? [];
 
   const stats = useMemo(() => {
     const byCustomer = new Map<string, { count: number; total: number }>();
@@ -49,13 +50,27 @@ export function CustomersView() {
       current.total += Math.abs(Number(movement.quantity)) * Number(movement.unitCost ?? 0);
       byCustomer.set(movement.customerId ?? "", current);
     }
+    const openDebtTotal = debts.filter((d) => d.status === "open").reduce((sum, d) => sum + Number(d.amount || 0), 0);
+    const owingCount = new Set(debts.filter((d) => d.status === "open").map((d) => d.customerId ?? d.customerName.toLowerCase())).size;
     return {
       totalClients: data.customers.length,
       buyers: byCustomer.size,
       revenue: Array.from(byCustomer.values()).reduce((sum, value) => sum + value.total, 0),
+      openDebtTotal,
+      owingCount,
       byCustomer,
     };
-  }, [data.customers, history]);
+  }, [data.customers, history, debts]);
+
+  const debtByCustomer = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const d of debts) {
+      if (d.status !== "open") continue;
+      const key = d.customerId ?? `name:${normalizeText(d.customerName)}`;
+      map.set(key, (map.get(key) ?? 0) + Number(d.amount || 0));
+    }
+    return map;
+  }, [debts]);
 
   const filtered = useMemo(() => {
     const term = normalizeText(search.trim());
@@ -128,6 +143,9 @@ export function CustomersView() {
         actions={
           <div className="flex flex-wrap gap-2">
             <Button variant="outline" size="sm" asChild>
+              <Link href="/clientes/devedores"><Wallet className="size-3.5" /> Devedores / Fiado</Link>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
               <Link href="/clientes/importar"><FileUp className="size-3.5" /> Importar clientes</Link>
             </Button>
             <Button size="sm" onClick={openNew}><Plus className="size-3.5" /> Novo cliente</Button>
@@ -135,10 +153,11 @@ export function CustomersView() {
         }
       />
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Card><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Clientes cadastrados</p><p className="num mt-1 text-2xl font-extrabold text-ink">{stats.totalClients}</p></CardContent></Card>
         <Card><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Que já compraram</p><p className="num mt-1 text-2xl font-extrabold text-ink">{stats.buyers}</p></CardContent></Card>
-        <Card><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Total em vendas vinculadas</p><p className="num mt-1 text-2xl font-extrabold text-ink">{formatCurrency(stats.revenue)}</p></CardContent></Card>
+        <Card><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Vendas vinculadas</p><p className="num mt-1 text-2xl font-extrabold text-ink">{formatCurrency(stats.revenue)}</p></CardContent></Card>
+        <Card className="border-[#ecd9a8] bg-[#fffaf0]"><CardContent className="p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Fiado em aberto</p><p className="num mt-1 text-2xl font-extrabold text-ink">{formatCurrency(stats.openDebtTotal)}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{stats.owingCount} {stats.owingCount === 1 ? "cliente devendo" : "clientes devendo"}</p></CardContent></Card>
       </div>
 
       <Card>
@@ -154,6 +173,7 @@ export function CustomersView() {
             <div className="divide-y divide-line">
               {filtered.map((customer) => {
                 const summary = stats.byCustomer.get(customer.id);
+                const debt = (debtByCustomer.get(customer.id) ?? debtByCustomer.get(`name:${normalizeText(customer.name)}`) ?? 0);
                 return (
                   <div key={customer.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center sm:justify-between">
                     <div className="min-w-0">
@@ -163,11 +183,12 @@ export function CustomersView() {
                       </p>
                       <p className="mt-0.5 text-[10px] text-muted-foreground">Cliente desde {formatDate(customer.createdAt)}</p>
                     </div>
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 flex-wrap items-center gap-2">
                       <div className="text-right">
                         <p className="num text-[12px] font-bold text-ink">{formatCurrency(summary?.total ?? 0)}</p>
                         <p className="text-[10px] text-muted-foreground">{summary?.count ?? 0} {summary?.count === 1 ? "compra" : "compras"}</p>
                       </div>
+                      {debt > 0 ? <Badge variant="warning">Devendo {formatCurrency(debt)}</Badge> : null}
                       <Badge variant={summary ? "success" : "outline"}>{summary ? "Com histórico" : "Sem compras"}</Badge>
                       <Button variant="ghost" size="icon-sm" onClick={() => openEdit(customer)} aria-label={`Editar ${customer.name}`}><Pencil className="size-3.5" /></Button>
                       <Button variant="ghost" size="icon-sm" onClick={() => setDeleting(customer)} aria-label={`Excluir ${customer.name}`}><Trash2 className="size-3.5" /></Button>

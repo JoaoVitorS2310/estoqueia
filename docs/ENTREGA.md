@@ -1,6 +1,6 @@
 # Estoqueia — entrega final
 
-Data: 11/12/2026 · Autor: CEO (orquestração) · Projeto: `D:\OpenCode\estoqueia`
+Data: 21/12/2026 · Autor: CEO (orquestração) · Projeto: `D:\OpenCode\estoqueia`
 
 Este documento consolida o que foi entregue, como rodar, o que foi testado, o que ficou pendente e o parecer final. Ele não substitui os relatórios independentes:
 
@@ -25,6 +25,7 @@ SaaS **Estoqueia**: gestão de estoque multiempresa em pt-BR, mobile-first, pron
 | Produtos | CRUD, foto principal + galeria, SKU/EAN, categoria, unidade, custo/preço/margem, validade, histórico, exclusão lógica |
 | Movimentações | Entrada, saída, ajuste, perda e devolução com saldo anterior/posterior, filtros e exportação |
 | Clientes | Cadastro por empresa com CPF/CNPJ, telefone e e-mail; importação CSV/XLSX/JSON com mapeamento de colunas; histórico completo de compras por cliente (saídas vinculadas) |
+| Central operacional | Reprodução da central de módulos vista nas fotos: **15 módulos** (Cadastro, Faturamento, Licitações, Relatórios, Finanças, Sistema, Estatísticas, Fisco, IA, Sobre e 5 ferramentas) com gaveta de opções; ferramentas funcionais de **calcular descontos** (6 descontos em cascata), **consulta de preços**, **calculadora**, **lembretes** e **calendário**; cadastros auxiliares (fornecedores, transportadoras, representantes, localidades, plano de vendas), pedidos, orçamentos, licitações, contas a pagar/receber, banco, devoluções, crédito, parâmetros, feriados, fisco e estatísticas via registros isolados por empresa |
 | Importação | CSV, XLSX, JSON e planilha compartilhada; mapeamento de colunas, validação linha a linha, duplicados (atualizar/somar/ignorar), relatório de erros |
 | Nota fiscal por foto | Extração com Google Gemini no servidor, revisão humana obrigatória com **validade por item**, **busca automática de foto dos produtos** (provedor configurado ou ilustração local), **até 8 páginas/fotos por nota** lidas juntas e consolidadas sem duplicar itens, e atualização de estoque somente após confirmação |
 | Configurações | Dados da empresa, alertas, categorias, depósitos opcionais, exportação CSV/PDF/JSON, exclusão de conta (LGPD) |

@@ -26,8 +26,10 @@ import { toast } from "sonner";
 import { PageHeader } from "@/components/app/page-header";
 import { ProductThumb } from "@/components/app/product-thumb";
 import { ImageSearchDialog } from "@/components/app/image-search-dialog";
+import { BarcodeScanner } from "@/components/app/barcode-scanner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Dialog, DialogBody, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input, Textarea } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
@@ -143,6 +145,10 @@ export function InvoiceCapture() {
   const [result, setResult] = useState<{ invoiceId: string; created: number; updated: number } | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [extractionSource, setExtractionSource] = useState<string | null>(null);
+  const [chaveDialogOpen, setChaveDialogOpen] = useState(false);
+  const [chaveValue, setChaveValue] = useState("");
+  const [fetchingChave, setFetchingChave] = useState(false);
+  const [chaveScannerOpen, setChaveScannerOpen] = useState(false);
 
   const defaultWarehouse = data.settings.defaultWarehouseId ?? data.warehouses[0]?.id ?? "";
   const [header, setHeader] = useState<Header>({
@@ -313,6 +319,35 @@ export function InvoiceCapture() {
       setAiNotice("Não foi possível falar com o servidor de IA. Preencha manualmente ou tente de novo.");
     } finally {
       setExtracting(false);
+    }
+  };
+
+  const fetchByChave = async (raw?: string) => {
+    const chave = (raw ?? chaveValue).replace(/\D+/g, "");
+    if (chave.length !== 44) {
+      toast.error("A chave de acesso deve ter 44 dígitos.");
+      return;
+    }
+    setFetchingChave(true);
+    try {
+      const response = await fetch("/api/nfe/fetch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ chave }),
+      });
+      const json = (await response.json()) as { extraction?: InvoiceExtraction; error?: string };
+      if (!response.ok || !json.extraction) {
+        toast.error(json.error ?? "Não foi possível consultar a NF-e.");
+        return;
+      }
+      applyExtraction(json.extraction, "XML da NF-e (SEFAZ)");
+      setChaveDialogOpen(false);
+      setChaveValue("");
+      toast.success("NF-e encontrada. Revise os itens antes de confirmar.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Falha ao consultar a NF-e.");
+    } finally {
+      setFetchingChave(false);
     }
   };
 
@@ -734,6 +769,25 @@ export function InvoiceCapture() {
           </Card>
 
           <div className="space-y-4">
+            <Card className="border-brand-100 bg-brand-50/30">
+              <CardHeader className="pb-2">
+                <CardTitle className="flex items-center gap-2 text-base">
+                  <ScanLine className="size-4 text-brand-700" /> Chave de acesso da NF-e
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 pt-0">
+                <p className="text-[11.5px] leading-relaxed text-muted-foreground">
+                  Escaneie o código de barras da DANFE (44 dígitos) ou digite a chave. O sistema consulta a SEFAZ usando o certificado digital instalado nesta máquina e importa o XML da nota.
+                </p>
+                <Button variant="outline" className="w-full" onClick={() => setChaveDialogOpen(true)}>
+                  <ScanLine className="size-4" /> Buscar NF-e pela chave
+                </Button>
+                <p className="text-[10px] leading-relaxed text-muted-foreground">
+                  Requer certificado digital (A1/A3) instalado no Windows e permissão de acesso à NF-e.
+                </p>
+              </CardContent>
+            </Card>
+
             <Card>
               <CardHeader className="pb-2">
                 <CardTitle className="text-base">Como funciona</CardTitle>
@@ -1223,17 +1277,82 @@ export function InvoiceCapture() {
         </div>
       ) : null}
 
-      {extracting ? (
+      {(extracting || fetchingChave) ? (
         <div className="fixed inset-0 z-40 grid place-items-center bg-ink/30 backdrop-blur-[2px]">
           <div className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-pop">
             <Loader2 className="size-5 animate-spin text-brand-600" />
             <div>
-              <p className="text-[13px] font-bold text-ink">Lendo a nota fiscal…</p>
-              <p className="text-[11px] text-muted-foreground">Isso costuma levar alguns segundos.</p>
+              <p className="text-[13px] font-bold text-ink">{fetchingChave ? "Consultando a SEFAZ..." : "Lendo a nota fiscal..."}</p>
+              <p className="text-[11px] text-muted-foreground">
+                {fetchingChave ? "Buscando o XML da NF-e com o certificado desta máquina." : "Isso costuma levar alguns segundos."}
+              </p>
             </div>
           </div>
         </div>
       ) : null}
+
+      <Dialog open={chaveDialogOpen} onOpenChange={setChaveDialogOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ScanLine className="size-5 text-brand-600" /> Buscar NF-e pela chave de acesso
+            </DialogTitle>
+            <DialogDescription>
+              Escaneie o código de barras da DANFE ou digite a chave (44 dígitos). O sistema consulta a SEFAZ com o certificado digital desta máquina.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="chave-nfe">Chave de acesso (44 dígitos)</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="chave-nfe"
+                  value={chaveValue}
+                  onChange={(e) => setChaveValue(e.target.value.replace(/\D+/g, "").slice(0, 44))}
+                  placeholder="0000 0000 0000 0000 0000 0000 0000 0000 0000 0000 0000"
+                  inputMode="numeric"
+                  className="font-mono text-[12px]"
+                />
+                <Button type="button" variant="outline" onClick={() => setChaveScannerOpen(true)} aria-label="Escanear código de barras da chave">
+                  <Camera className="size-4" />
+                </Button>
+              </div>
+              <p className="text-[10px] text-muted-foreground">
+                Dica: você também pode escanear o QR Code da NFC-e se ele contiver a chave.
+              </p>
+            </div>
+            <div className="rounded-xl border border-line bg-[#fbfcf8] px-3 py-2.5 text-[10.5px] leading-relaxed text-muted-foreground">
+              <p className="font-semibold text-ink">Como funciona</p>
+              <p className="mt-0.5">A consulta usa o certificado digital instalado no Windows (A1/A3). Se o certificado exigir PIN, o Windows pode solicitar.</p>
+            </div>
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setChaveDialogOpen(false)}>Cancelar</Button>
+            <Button onClick={() => void fetchByChave()} loading={fetchingChave} disabled={fetchingChave || chaveValue.replace(/\D+/g, "").length !== 44}>
+              <ScanLine className="size-4" /> Consultar SEFAZ
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <BarcodeScanner
+        open={chaveScannerOpen}
+        onOpenChange={setChaveScannerOpen}
+        title="Escanear chave de acesso da NF-e"
+        onDetect={(code) => {
+          const digits = code.replace(/\D+/g, "");
+          const match44 = code.match(/(\d{44})/);
+          const chave = match44 ? match44[1] : digits.slice(0, 44);
+          setChaveValue(chave);
+          setChaveScannerOpen(false);
+          if (chave.length === 44) {
+            toast.success("Chave lida. Consultando SEFAZ...");
+            void fetchByChave(chave);
+          } else {
+            toast.message("Código lido. Confira a chave e clique em Consultar SEFAZ.");
+          }
+        }}
+      />
 
       <ImageSearchDialog
         open={imageSearchIndex !== null}
