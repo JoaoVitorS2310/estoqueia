@@ -31,7 +31,7 @@ export default function FinalizarAcessoPage() {
           setMessage("Não foi possível confirmar o acesso. Tente entrar novamente.");
           return;
         }
-        router.replace(type === "recovery" ? "/redefinir-senha" : "/dashboard");
+        router.replace(type === "recovery" ? "/redefinir-senha" : "/central");
       });
   }, [router]);
 

@@ -94,7 +94,7 @@ export function InviteAccept({ token }: { token: string }) {
     }
     setScreen("done");
     toast.success("Convite aceito. Bem-vindo à equipe!");
-    router.replace("/dashboard");
+    router.replace("/central");
     router.refresh();
   };
 

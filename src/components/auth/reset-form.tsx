@@ -50,7 +50,7 @@ export function ResetPasswordForm() {
       return;
     }
     toast.success(result.message ?? "Senha atualizada.");
-    router.replace("/dashboard");
+    router.replace("/central");
     router.refresh();
   };
 

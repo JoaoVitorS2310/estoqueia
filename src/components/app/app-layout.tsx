@@ -31,7 +31,7 @@ function AppGate({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      const next = encodeURIComponent(pathname || "/dashboard");
+      const next = encodeURIComponent(pathname || "/central");
       router.replace(`/login?next=${next}`);
     }
   }, [status, router, pathname]);
@@ -110,7 +110,7 @@ function OnboardingCompany() {
     }
     toast.success("Empresa criada. Vamos começar!");
     await refresh();
-    router.replace("/dashboard");
+    router.replace("/central");
   };
 
   return (

@@ -68,7 +68,7 @@ export function SignupForm() {
       return;
     }
     toast.success("Conta criada. Bem-vindo ao Estoqueia!");
-    router.replace("/dashboard");
+    router.replace("/central");
     router.refresh();
   };
 

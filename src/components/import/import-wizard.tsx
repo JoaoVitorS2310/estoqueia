@@ -984,7 +984,7 @@ export function ImportWizard() {
               <RefreshCw className="size-4" /> Importar outro arquivo
             </Button>
             <Button asChild variant="ghost">
-              <Link href="/dashboard">Voltar ao dashboard</Link>
+              <Link href="/central">Voltar à central</Link>
             </Button>
           </div>
         </div>

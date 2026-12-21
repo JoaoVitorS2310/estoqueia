@@ -20,7 +20,7 @@ import { DEMO_ADMIN_EMAIL, DEMO_ADMIN_PASSWORD } from "@/lib/demo/seed";
 type Values = { email: string; password: string };
 
 function safeNext(next?: string) {
-  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/dashboard";
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return "/central";
   return next;
 }
 

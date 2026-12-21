@@ -34,11 +34,11 @@ export const HUB_MODULES: HubModule[] = [
     key: "licitacoes", title: "Licitações", subtitle: "Editais, empenhos e pregões", icon: "gavel", tone: "blue",
     items: [
       { label: "Painel de controle", kind: "tender" },
-      { label: "Cadastro de licitações", kind: "tender" },
-      { label: "Editais", kind: "tender" },
-      { label: "Empenhos", kind: "tender" },
-      { label: "Pré-pedidos", kind: "tender" },
-      { label: "Grupos de produtos", kind: "tender" },
+      { label: "Cadastro de licitações", kind: "tender-registry" },
+      { label: "Editais", kind: "edital" },
+      { label: "Empenhos", kind: "empenho" },
+      { label: "Pré-pedidos", kind: "prepedido" },
+      { label: "Grupos de produtos", kind: "product-group" },
     ],
   },
   {
@@ -66,8 +66,8 @@ export const HUB_MODULES: HubModule[] = [
     key: "sistema", title: "Sistema", subtitle: "Parâmetros e segurança", icon: "settings", tone: "blue",
     items: [
       { label: "Dados da empresa", href: "/configuracoes" },
-      { label: "Numerações", kind: "setting" },
-      { label: "Parâmetros", kind: "setting" },
+      { label: "Numerações", kind: "numbering" },
+      { label: "Parâmetros", kind: "parameter" },
       { label: "Feriados", kind: "holiday" },
       { label: "E-mail", href: "/configuracoes" },
       { label: "Backup", href: "/configuracoes" },
@@ -90,14 +90,14 @@ export const HUB_MODULES: HubModule[] = [
       { label: "Saídas", href: "/movimentacoes" },
       { label: "Livros fiscais", kind: "fiscal-book" },
       { label: "CFOP", kind: "cfop" },
-      { label: "Parâmetros NF", kind: "setting" },
+      { label: "Parâmetros NF", kind: "nf-parameter" },
     ],
   },
   {
     key: "ia", title: "IA", subtitle: "Leitura de notas e fotos", icon: "brain", tone: "purple",
     items: [
       { label: "Ler nota fiscal", href: "/notas/nova" },
-      { label: "Sugerir produto", href: "/produtos/novo" },
+      { label: "Cadastrar produto", href: "/produtos/novo" },
     ],
   },
   {

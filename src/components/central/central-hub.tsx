@@ -11,10 +11,10 @@ import {
   CalendarDays,
   ChartNoAxesCombined,
   ChevronRight,
-  CircleHelp,
   FileText,
   Gavel,
   Info,
+  LayoutGrid,
   ReceiptText,
   Search,
   Settings,
@@ -23,9 +23,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { PageHeader } from "@/components/app/page-header";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Sheet } from "@/components/ui/sheet";
@@ -50,6 +48,69 @@ const TONES: Record<HubModule["tone"], string> = {
 
 type Tool = "discounts" | "prices" | "calculator" | "reminders" | "calendar" | null;
 
+/** Avaliador restrito: apenas números, operadores + - * / e parênteses. */
+function evaluateExpression(input: string): number {
+  let pos = 0;
+
+  function skipSpaces() {
+    while (input[pos] === " ") pos += 1;
+  }
+
+  function primary(): number {
+    skipSpaces();
+    const char = input[pos];
+    if (char === "+" || char === "-") {
+      pos += 1;
+      const value = primary();
+      return char === "-" ? -value : value;
+    }
+    if (char === "(") {
+      pos += 1;
+      const value = sum();
+      skipSpaces();
+      if (input[pos] !== ")") throw new Error("parêntese não fechado");
+      pos += 1;
+      return value;
+    }
+    const start = pos;
+    while (/[0-9.]/.test(input[pos] ?? "")) pos += 1;
+    if (start === pos) throw new Error("número esperado");
+    const value = Number(input.slice(start, pos));
+    if (!Number.isFinite(value)) throw new Error("número inválido");
+    return value;
+  }
+
+  function product(): number {
+    let value = primary();
+    for (;;) {
+      skipSpaces();
+      const operator = input[pos];
+      if (operator !== "*" && operator !== "/") return value;
+      pos += 1;
+      const right = primary();
+      value = operator === "*" ? value * right : value / right;
+    }
+  }
+
+  function sum(): number {
+    let value = product();
+    for (;;) {
+      skipSpaces();
+      const operator = input[pos];
+      if (operator !== "+" && operator !== "-") return value;
+      pos += 1;
+      const right = product();
+      value = operator === "+" ? value + right : value - right;
+    }
+  }
+
+  const result = sum();
+  skipSpaces();
+  if (pos !== input.length) throw new Error("expressão inválida");
+  if (!Number.isFinite(result)) throw new Error("resultado inválido");
+  return result;
+}
+
 export function CentralHub() {
   const data = useAppData();
   const { client, refresh } = useApp();
@@ -57,37 +118,90 @@ export function CentralHub() {
   const [open, setOpen] = useState<HubModule | null>(null);
   const [tool, setTool] = useState<Tool>(null);
 
-  const toolModule = (module: HubModule) => {
+  const counters: Record<string, string[]> = useMemo(() => {
+    const reminders = data.systemRecords.filter((record) => record.kind === "reminder").length;
+    const dated = data.systemRecords.filter((record) => record.dueDate).length;
+    return {
+      cadastro: [`${formatNumber(data.products.length)} produtos`, `${formatNumber(data.customers.length)} clientes`],
+      faturamento: [`${formatNumber(data.invoices.length)} notas`],
+      financas: [`${formatNumber(data.debts.length)} fiados`],
+      relatorios: [`${formatNumber(data.movements.length)} movimentos`],
+      fisco: [`${formatNumber(data.movements.length)} movimentações`],
+      lembretes: [`${formatNumber(reminders)} registros`],
+      calendario: [`${formatNumber(dated)} datas`],
+    };
+  }, [data.products.length, data.customers.length, data.invoices.length, data.debts.length, data.movements.length, data.systemRecords]);
+
+  const openModule = (module: HubModule) => {
     const name = module.items[0]?.tool;
-    if (name) setTool(name as Tool);
+    if (name) {
+      setOpen(null);
+      setTool(name as Tool);
+    } else {
+      setTool(null);
+      setOpen(module);
+    }
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader eyebrow="Central operacional" title="Central" description="Todos os módulos e ferramentas em um só lugar — cadastros, faturamento, finanças, fisco, estatísticas e utilidades." />
+    <div className="space-y-6">
+      <PageHeader
+        eyebrow="Central operacional"
+        title="Central"
+        description="Todos os módulos em um só lugar. Escolha onde quer clicar."
+        actions={
+          <span className="inline-flex items-center gap-2 rounded-full border border-brand-200 bg-white px-3 py-1.5 text-[11px] font-bold text-brand-800 shadow-xs">
+            <LayoutGrid className="size-3.5" />
+            {HUB_MODULES.length} módulos e ferramentas
+          </span>
+        }
+      />
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-5">
         {HUB_MODULES.map((module) => {
           const Icon = ICONS[module.icon] ?? Info;
+          const labels = counters[module.key] ?? [];
           return (
             <button
               key={module.key}
               type="button"
-              onClick={() => { setOpen(module); toolModule(module); }}
-              className={`flex min-h-[132px] flex-col justify-between rounded-2xl p-3.5 text-left text-white shadow-sm transition active:scale-[0.98] ${TONES[module.tone]}`}
+              onClick={() => openModule(module)}
+              className={`group relative flex min-h-[150px] min-w-0 flex-col justify-between overflow-hidden rounded-3xl p-4 text-left text-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 active:scale-[0.98] sm:min-h-[180px] sm:p-5 ${TONES[module.tone]}`}
             >
-              <Icon className="size-7" />
-              <div>
-                <p className="text-[13px] font-extrabold leading-tight">{module.title}</p>
-                <p className="mt-0.5 text-[10px] leading-snug text-white/95">{module.subtitle}</p>
-              </div>
+              <span
+                className="pointer-events-none absolute -right-8 -top-10 size-28 rounded-full bg-white/10 transition duration-200 group-hover:scale-125"
+                aria-hidden="true"
+              />
+              <span className="relative grid size-11 place-items-center rounded-2xl bg-white/15 ring-1 ring-white/25 sm:size-12">
+                <Icon className="size-6 sm:size-7" />
+              </span>
+              <span className="relative block min-w-0">
+                <span className="block text-[15px] font-extrabold leading-tight tracking-tight sm:text-[17px]">
+                  {module.title}
+                </span>
+                <span className="mt-1 block text-[11px] font-medium leading-snug text-white/95 sm:text-[12px]">
+                  {module.subtitle}
+                </span>
+                {labels.length ? (
+                  <span className="mt-2 flex flex-wrap gap-1">
+                    {labels.map((label) => (
+                      <span
+                        key={label}
+                        className="max-w-full truncate rounded-full bg-ink/15 px-2 py-0.5 text-[10px] font-bold text-white/95 ring-1 ring-white/15"
+                      >
+                        {label}
+                      </span>
+                    ))}
+                  </span>
+                ) : null}
+              </span>
             </button>
           );
         })}
       </div>
 
       <Sheet open={!!open} onOpenChange={(value) => { if (!value) { setOpen(null); setTool(null); } }} side="right" title={open?.title ?? ""} description={open?.subtitle}>
-        <div className="space-y-2 p-4">
+        <div className="space-y-2 p-3 sm:p-4">
           {open?.items.map((item) => (
             <button
               key={item.label}
@@ -95,12 +209,12 @@ export function CentralHub() {
               onClick={() => {
                 if (item.href) { setOpen(null); router.push(item.href); }
                 else if (item.kind) { setOpen(null); router.push(`/central/registros?tipo=${item.kind}`); }
-                else if (item.tool) setTool(item.tool as Tool);
+                else if (item.tool) { setOpen(null); setTool(item.tool as Tool); }
               }}
-              className="flex w-full items-center justify-between rounded-xl border border-line px-3.5 py-3 text-left transition hover:border-brand-200 hover:bg-brand-50/40"
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-line px-3.5 py-3.5 text-left transition hover:border-brand-200 hover:bg-brand-50/40"
             >
-              <span className="text-[12.5px] font-semibold text-ink">{item.label}</span>
-              <ChevronRight className="size-4 text-muted-foreground" />
+              <span className="min-w-0 flex-1 text-[13px] font-semibold text-ink">{item.label}</span>
+              <ChevronRight className="size-4 shrink-0 text-muted-foreground" />
             </button>
           ))}
         </div>
@@ -192,7 +306,13 @@ function CalculatorTool({ onClose }: { onClose: () => void }) {
   const [display, setDisplay] = useState("0");
   const press = (key: string) => setDisplay((current) => {
     if (key === "C") return "0";
-    if (key === "=") { try { return String(Math.round(Function(`"use strict";return (${current})`)() * 100) / 100); } catch { return "Erro"; } }
+    if (key === "=") {
+      try {
+        return String(Math.round(evaluateExpression(current) * 100) / 100);
+      } catch {
+        return "Erro";
+      }
+    }
     if (key === ",") return current.includes(".") ? current : `${current}.`;
     return current === "0" || current === "Erro" ? key : `${current}${key}`;
   });
@@ -254,7 +374,7 @@ function CalendarTool({ onClose, records }: { onClose: () => void; records: Syst
   const cells = [...Array(first).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
   const events = (day: number) => records.filter((r) => r.dueDate && Number(r.dueDate.slice(8, 10)) === day && Number(r.dueDate.slice(5, 7)) === month + 1 && Number(r.dueDate.slice(0, 4)) === year);
   return (
-    <ToolShell title="Calendário" onClose={() => undefined}>
+    <ToolShell title="Calendário" onClose={onClose}>
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <Button variant="outline" size="sm" onClick={() => setCursor(new Date(year, month - 1, 1))}>Anterior</Button>

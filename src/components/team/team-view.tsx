@@ -152,7 +152,7 @@ export function TeamView() {
             description="Só administradores podem convidar, alterar papéis e remover membros da equipe."
             action={
               <Button asChild variant="outline">
-                <Link href="/dashboard">Voltar ao dashboard</Link>
+                <Link href="/central">Voltar à central</Link>
               </Button>
             }
           />

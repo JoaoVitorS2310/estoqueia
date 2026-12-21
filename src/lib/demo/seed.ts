@@ -15,8 +15,8 @@ import type {
   Warehouse,
 } from "@/lib/types";
 
-export const DEMO_VERSION = 4;
-export const DEMO_STORAGE_KEY = "estoqueia.demo.db.v4";
+export const DEMO_VERSION = 5;
+export const DEMO_STORAGE_KEY = "estoqueia.demo.db.v5";
 export const DEMO_ADMIN_EMAIL = "demo@estoqueia.com.br";
 export const DEMO_ADMIN_PASSWORD = "estoqueia123";
 
@@ -481,6 +481,440 @@ for (const [index, p] of products.entries()) {
   }
 }
 
+// Clientes e histórico de compras (saídas reais vinculadas ao cliente).
+const customers: Customer[] = [
+  {
+    id: id("u0000000", 1),
+    companyId: COMPANY_ID,
+    name: "Escola Estrela do Cerrado",
+    document: "23.456.789/0001-01",
+    phone: "(62) 3241-8877",
+    email: "compras@escolastrela.com.br",
+    notes: "Cliente recorrente — material escolar e papelaria.",
+    createdAt: iso(daysAgo(180)),
+  },
+  {
+    id: id("u0000000", 2),
+    companyId: COMPANY_ID,
+    name: "Clínica Saúde+",
+    document: "34.567.890/0001-12",
+    phone: "(62) 3255-1200",
+    email: "contato@clinicasaudeplus.com.br",
+    notes: "Compra mensal de EPIs e produtos de limpeza.",
+    createdAt: iso(daysAgo(150)),
+  },
+  {
+    id: id("u0000000", 3),
+    companyId: COMPANY_ID,
+    name: "Escritório Prime Contabilidade",
+    document: "45.678.901/0001-23",
+    phone: "(62) 3222-3344",
+    email: "financeiro@primecontabilidade.com.br",
+    notes: "Pagamento em 30 dias. Prefere receber proposta por e-mail.",
+    createdAt: iso(daysAgo(120)),
+  },
+  {
+    id: id("u0000000", 4),
+    companyId: COMPANY_ID,
+    name: "Hospital Santa Helena",
+    document: "56.789.012/0001-34",
+    phone: "(62) 3355-9900",
+    email: "suprimentos@hospitalsantahelena.com.br",
+    notes: "Participa de licitações e pregões com frequência.",
+    createdAt: iso(daysAgo(90)),
+  },
+  {
+    id: id("u0000000", 5),
+    companyId: COMPANY_ID,
+    name: "Joana Prado Almeida",
+    document: "789.456.123-00",
+    phone: "(62) 99988-7766",
+    email: "joana.prado@email.com",
+    notes: "Cliente de balcão — compras pequenas e pagamento à vista.",
+    createdAt: iso(daysAgo(60)),
+  },
+];
+
+const customerLinks: Array<{ customerIndex: number; productIndex: number }> = [
+  { customerIndex: 0, productIndex: 2 },
+  { customerIndex: 0, productIndex: 3 },
+  { customerIndex: 1, productIndex: 6 },
+  { customerIndex: 1, productIndex: 11 },
+  { customerIndex: 2, productIndex: 7 },
+  { customerIndex: 2, productIndex: 8 },
+  { customerIndex: 3, productIndex: 4 },
+  { customerIndex: 3, productIndex: 5 },
+  { customerIndex: 4, productIndex: 0 },
+  { customerIndex: 4, productIndex: 15 },
+];
+
+for (const link of customerLinks) {
+  const product = products[link.productIndex];
+  const movement = movements.find(
+    (m) => m.productId === product.id && m.type === "saida" && !m.customerId,
+  );
+  if (!movement) continue;
+  const customer = customers[link.customerIndex];
+  movement.customerId = customer.id;
+  movement.customerName = customer.name;
+  movement.reason = `Venda para ${customer.name}`;
+}
+
+const debts: CustomerDebt[] = [
+  {
+    id: id("v0000000", 1),
+    companyId: COMPANY_ID,
+    customerId: customers[0].id,
+    customerName: customers[0].name,
+    description: "Material escolar — pedido #1042",
+    amount: 1480,
+    dueDate: dateOnly(-8),
+    paidAt: null,
+    status: "open",
+    notes: "Aguardando pagamento; já contactado por telefone.",
+    createdAt: iso(daysAgo(20)),
+  },
+  {
+    id: id("v0000000", 2),
+    companyId: COMPANY_ID,
+    customerId: customers[2].id,
+    customerName: customers[2].name,
+    description: "Papelaria e informática — pedido #1039",
+    amount: 2315,
+    dueDate: dateOnly(-12),
+    paidAt: null,
+    status: "open",
+    notes: "Fatura vencida, negociação em andamento.",
+    createdAt: iso(daysAgo(35)),
+  },
+  {
+    id: id("v0000000", 3),
+    companyId: COMPANY_ID,
+    customerId: customers[1].id,
+    customerName: customers[1].name,
+    description: "EPIs e limpeza — pedido #1041",
+    amount: 890.5,
+    dueDate: dateOnly(-5),
+    paidAt: iso(daysAgo(2)),
+    status: "paid",
+    notes: "Quitado por PIX — comprovante arquivado.",
+    createdAt: iso(daysAgo(12)),
+  },
+];
+
+type SeedSystemRecordOptions = {
+  status?: string | null;
+  dueDate?: string | null;
+  amount?: number | null;
+  days?: number;
+};
+
+function sysRecord(
+  n: number,
+  kind: string,
+  title: string,
+  data: Record<string, string | number | boolean | null>,
+  opts: SeedSystemRecordOptions = {},
+): SystemRecord {
+  return {
+    id: id("s0000000", n),
+    companyId: COMPANY_ID,
+    kind,
+    title,
+    data,
+    status: opts.status ?? null,
+    dueDate: opts.dueDate ?? null,
+    amount: opts.amount ?? null,
+    createdAt: iso(daysAgo(opts.days ?? 100 - n)),
+  };
+}
+
+const systemRecords: SystemRecord[] = [
+  // Cadastro — fornecedores (Documento, Contato, Cidade)
+  sysRecord(1, "supplier", "Distribuidora Aurora Ltda", {
+    campo1: "45.678.912/0001-33", campo2: "(62) 3244-8820", campo3: "Goiânia, GO",
+  }, { status: "Ativo", days: 200 }),
+  sysRecord(2, "supplier", "Papel & Cia Comércio", {
+    campo1: "12.345.678/0001-90", campo2: "(62) 3225-1170", campo3: "Goiânia, GO",
+  }, { status: "Ativo", days: 180 }),
+  sysRecord(3, "supplier", "Agroverde Insumos AG", {
+    campo1: "09.876.543/0001-21", campo2: "(62) 3571-4400", campo3: "Anápolis, GO",
+  }, { status: "Em análise", days: 70 }),
+
+  // Cadastro — transportadoras (Documento, Contato, Cidade)
+  sysRecord(4, "carrier", "TransGoiás Transportes", {
+    campo1: "27.114.598/0001-06", campo2: "(62) 3291-7700", campo3: "Goiânia, GO",
+  }, { status: "Ativo", days: 160 }),
+  sysRecord(5, "carrier", "RodoRápido Express", {
+    campo1: "33.220.117/0001-84", campo2: "(62) 3288-0091", campo3: "Aparecida de Goiânia, GO",
+  }, { status: "Ativo", days: 140 }),
+  sysRecord(6, "carrier", "Entrega Certa Logística", {
+    campo1: "41.009.883/0001-52", campo2: "(62) 3344-5566", campo3: "Goiânia, GO",
+  }, { status: "Ativo", days: 95 }),
+
+  // Cadastro — representantes (Documento, Contato, Região)
+  sysRecord(7, "representative", "Carlos Henrique Mendes", {
+    campo1: "123.456.789-09", campo2: "(62) 99911-2233", campo3: "Goiânia e região",
+  }, { status: "Ativo", days: 150 }),
+  sysRecord(8, "representative", "Ana Paula Ferreira", {
+    campo1: "987.654.321-00", campo2: "(62) 99844-7788", campo3: "Anápolis e entorno",
+  }, { status: "Ativo", days: 130 }),
+  sysRecord(9, "representative", "Rafael Costa Lima", {
+    campo1: "456.789.123-11", campo2: "(62) 99123-4455", campo3: "Sul de Goiás",
+  }, { status: "Ativo", days: 88 }),
+
+  // Cadastro — localidades (UF, Região)
+  sysRecord(10, "location", "Goiânia", { campo1: "GO", campo2: "Centro-Oeste" }, { status: "Atendida", days: 190 }),
+  sysRecord(11, "location", "Anápolis", { campo1: "GO", campo2: "Centro-Oeste" }, { status: "Atendida", days: 175 }),
+  sysRecord(12, "location", "Rio Verde", { campo1: "GO", campo2: "Sudoeste" }, { status: "Em expansão", days: 60 }),
+
+  // Cadastro — plano de vendas (Período, Responsável, Observações)
+  sysRecord(13, "salesplan", "Plano de Vendas 2026 — 1º semestre", {
+    campo1: "Jan/2026 a Jun/2026", campo2: "João Vitor",
+    campo3: "Foco em clientes da região metropolitana de Goiânia.",
+  }, { status: "Em andamento", amount: 180000, dueDate: dateOnly(120), days: 170 }),
+  sysRecord(14, "salesplan", "Plano de Vendas 2026 — 2º semestre", {
+    campo1: "Jul/2026 a Dez/2026", campo2: "Maria Souza",
+    campo3: "Expansão comercial para Anápolis e Rio Verde.",
+  }, { status: "Planejado", amount: 220000, dueDate: dateOnly(200), days: 120 }),
+  sysRecord(15, "salesplan", "Campanha de Natal 2026", {
+    campo1: "Nov/2026 a Dez/2026", campo2: "João Vitor",
+    campo3: "Promoção de papelaria, limpeza e cafés.",
+  }, { status: "Em andamento", amount: 45000, dueDate: dateOnly(45), days: 40 }),
+
+  // Faturamento — pedidos (Cliente, Valor, Observações)
+  sysRecord(16, "order", "Pedido #1042 — Escola Estrela do Cerrado", {
+    campo1: "Escola Estrela do Cerrado", campo2: "R$ 1.480,00",
+    campo3: "Material escolar. Entrega concluída.",
+  }, { status: "Faturado", amount: 1480, dueDate: dateOnly(-10), days: 18 }),
+  sysRecord(17, "order", "Pedido #1043 — Clínica Saúde+", {
+    campo1: "Clínica Saúde+", campo2: "R$ 890,50",
+    campo3: "EPIs e limpeza. Entrega agendada.",
+  }, { status: "Em preparo", amount: 890.5, dueDate: dateOnly(3), days: 6 }),
+  sysRecord(18, "order", "Pedido #1044 — Escritório Prime Contabilidade", {
+    campo1: "Escritório Prime Contabilidade", campo2: "R$ 2.315,00",
+    campo3: "Aguardando aprovação de crédito.",
+  }, { status: "Pendente", amount: 2315, dueDate: dateOnly(12), days: 3 }),
+
+  // Faturamento — orçamentos (Cliente, Validade, Observações)
+  sysRecord(19, "budget", "Orçamento #221 — Prefeitura de Goiânia", {
+    campo1: "Prefeitura de Goiânia", campo2: "31/12/2026",
+    campo3: "Fornecimento de material de limpeza para unidades de saúde.",
+  }, { status: "Aguardando", amount: 18500, dueDate: dateOnly(30), days: 12 }),
+  sysRecord(20, "budget", "Orçamento #222 — Hospital Santa Helena", {
+    campo1: "Hospital Santa Helena", campo2: "15/01/2027",
+    campo3: "Kit de EPI e papelaria para o almoxarifado.",
+  }, { status: "Enviado", amount: 9400, dueDate: dateOnly(60), days: 9 }),
+  sysRecord(21, "budget", "Orçamento #223 — Farmácias Vida", {
+    campo1: "Farmácias Vida", campo2: "20/12/2026",
+    campo3: "Revisão de preços da linha de cafés.",
+  }, { status: "Aprovado", amount: 3200, dueDate: dateOnly(-5), days: 25 }),
+
+  // Licitações (Órgão, Número, Valor)
+  sysRecord(22, "tender", "Pregão Eletrônico 032/2026", {
+    campo1: "Prefeitura de Goiânia", campo2: "032/2026", campo3: "R$ 148.000,00",
+  }, { status: "Em andamento", amount: 148000, dueDate: dateOnly(18), days: 30 }),
+  sysRecord(23, "tender", "Concorrência 009/2026 — SES/GO", {
+    campo1: "Secretaria de Estado da Saúde", campo2: "009/2026", campo3: "R$ 320.000,00",
+  }, { status: "Publicado", amount: 320000, dueDate: dateOnly(40), days: 22 }),
+  sysRecord(24, "tender", "Dispensa 118/2026 — UFG", {
+    campo1: "Universidade Federal de Goiás", campo2: "118/2026", campo3: "R$ 27.500,00",
+  }, { status: "Encerrado", amount: 27500, dueDate: dateOnly(-20), days: 65 }),
+
+  // Finanças — contas a pagar (Fornecedor, Descrição)
+  sysRecord(25, "payable", "Aluguel do depósito — dez/2026", {
+    campo1: "Imobiliária Centro Ltda", campo2: "Aluguel mensal do Depósito Central",
+  }, { status: "Pendente", amount: 4800, dueDate: dateOnly(5), days: 8 }),
+  sysRecord(26, "payable", "Nota 4821 — Distribuidora Aurora", {
+    campo1: "Distribuidora Aurora Ltda", campo2: "Reposição de café e bebidas",
+  }, { status: "Pendente", amount: 6120.45, dueDate: dateOnly(-3), days: 20 }),
+  sysRecord(27, "payable", "Energia elétrica — nov/2026", {
+    campo1: "CELG Distribuição", campo2: "Consumo de energia do depósito",
+  }, { status: "Pago", amount: 1240.8, dueDate: dateOnly(-15), days: 38 }),
+
+  // Finanças — contas a receber (Cliente, Descrição)
+  sysRecord(28, "receivable", "Fatura #1042 — Escola Estrela do Cerrado", {
+    campo1: "Escola Estrela do Cerrado", campo2: "Pedido de material escolar",
+  }, { status: "Recebido", amount: 1480, dueDate: dateOnly(-8), days: 20 }),
+  sysRecord(29, "receivable", "Fatura #1043 — Clínica Saúde+", {
+    campo1: "Clínica Saúde+", campo2: "Fornecimento de EPIs",
+  }, { status: "Pendente", amount: 890.5, dueDate: dateOnly(4), days: 6 }),
+  sysRecord(30, "receivable", "Fatura #1039 — Escritório Prime Contabilidade", {
+    campo1: "Escritório Prime Contabilidade", campo2: "Papelaria e informática",
+  }, { status: "Atrasado", amount: 2315, dueDate: dateOnly(-12), days: 35 }),
+
+  // Finanças — controle bancário (Banco, Agência/Conta)
+  sysRecord(31, "bank", "Conta corrente principal", {
+    campo1: "Banco do Brasil", campo2: "Ag. 1234-5 / Conta 56.789-0",
+  }, { status: "Ativa", amount: 24500.75, days: 200 }),
+  sysRecord(32, "bank", "Conta de recebimentos", {
+    campo1: "Itaú Unibanco", campo2: "Ag. 9876 / Conta 12.345-6",
+  }, { status: "Ativa", amount: 12870.4, days: 150 }),
+  sysRecord(33, "bank", "Aplicação automática CDB", {
+    campo1: "Caixa Econômica Federal", campo2: "Ag. 2345 / Conta 008.912-3",
+  }, { status: "Ativa", amount: 60000, days: 90 }),
+
+  // Finanças — devoluções (Cliente, Motivo)
+  sysRecord(34, "return", "Devolução — Água Mineral 500ml", {
+    campo1: "Clínica Saúde+", campo2: "Rótulo danificado na entrega",
+  }, { status: "Concluído", amount: 63.6, days: 14 }),
+  sysRecord(35, "return", "Devolução — Caneta Esferográfica Azul", {
+    campo1: "Escola Estrela do Cerrado", campo2: "Cor diferente da solicitada",
+  }, { status: "Em análise", amount: 25, days: 7 }),
+  sysRecord(36, "return", "Devolução — Luvas de Látex M", {
+    campo1: "Hospital Santa Helena", campo2: "Caixa lacrada, não utilizada",
+  }, { status: "Concluído", amount: 42, days: 30 }),
+
+  // Finanças — crédito/débito (Cliente, Descrição)
+  sysRecord(37, "credit", "Crédito — Escola Estrela do Cerrado", {
+    campo1: "Escola Estrela do Cerrado", campo2: "Crédito por devolução de mercadoria",
+  }, { status: "Ativo", amount: 320.5, days: 12 }),
+  sysRecord(38, "credit", "Débito — Escritório Prime Contabilidade", {
+    campo1: "Escritório Prime Contabilidade", campo2: "Fatura vencida em 09/12",
+  }, { status: "Pendente", amount: 2315, dueDate: dateOnly(-9), days: 30 }),
+  sysRecord(39, "credit", "Crédito — Clínica Saúde+", {
+    campo1: "Clínica Saúde+", campo2: "Bonificação por campanha de EPIs",
+  }, { status: "Ativo", amount: 150, days: 5 }),
+
+  // Sistema — parâmetros (Chave, Valor)
+  sysRecord(40, "setting", "Numeração de pedidos", {
+    campo1: "pedido.sequencia", campo2: "1044",
+  }, { status: "Ativo", days: 120 }),
+  sysRecord(41, "setting", "Numeração de notas fiscais", {
+    campo1: "nf.sequencia", campo2: "4821",
+  }, { status: "Ativo", days: 120 }),
+  sysRecord(42, "setting", "Alerta de estoque baixo", {
+    campo1: "estoque.alerta.quantidade", campo2: "10",
+  }, { status: "Ativo", days: 100 }),
+
+  // Sistema — feriados (Descrição)
+  sysRecord(43, "holiday", "Natal — 25/12/2026", {
+    campo1: "Fechamento da empresa para o feriado de Natal",
+  }, { status: "Feriado", dueDate: dateOnly(4), days: 60 }),
+  sysRecord(44, "holiday", "Ano Novo — 01/01/2027", {
+    campo1: "Fechamento da empresa para o Ano Novo",
+  }, { status: "Feriado", dueDate: dateOnly(11), days: 60 }),
+  sysRecord(45, "holiday", "Carnaval — 09/02/2027", {
+    campo1: "Fechamento da empresa para o Carnaval",
+  }, { status: "Feriado", dueDate: dateOnly(50), days: 55 }),
+
+  // Fisco — CFOP (Código, Descrição)
+  sysRecord(46, "cfop", "CFOP 5403", {
+    campo1: "5403", campo2: "Venda de mercadoria adquirida ou recebida de terceiros",
+  }, { status: "Ativo", days: 210 }),
+  sysRecord(47, "cfop", "CFOP 1403", {
+    campo1: "1403", campo2: "Compra de mercadoria para revenda",
+  }, { status: "Ativo", days: 210 }),
+  sysRecord(48, "cfop", "CFOP 5600", {
+    campo1: "5600", campo2: "Venda de mercadoria recebida em transferência",
+  }, { status: "Ativo", days: 190 }),
+
+  // Fisco — livros fiscais (Período, Descrição)
+  sysRecord(49, "fiscal-book", "Livro Registro de Entradas — 12/2026", {
+    campo1: "Dez/2026", campo2: "Notas fiscais de entrada conferidas e escrituradas",
+  }, { status: "Em aberto", dueDate: dateOnly(10), days: 15 }),
+  sysRecord(50, "fiscal-book", "Livro Registro de Saídas — 11/2026", {
+    campo1: "Nov/2026", campo2: "Notas fiscais de saída conferidas e escrituradas",
+  }, { status: "Encerrado", dueDate: dateOnly(-20), days: 45 }),
+  sysRecord(51, "fiscal-book", "Livro Registro de Inventário — 2026", {
+    campo1: "Ano 2026", campo2: "Inventário anual de estoque do Depósito Central",
+  }, { status: "Em aberto", dueDate: dateOnly(25), days: 20 }),
+
+  // Estatísticas — vendas (Período, Meta)
+  sysRecord(52, "stat-sales", "Vendas de novembro/2026", {
+    campo1: "Nov/2026", campo2: "Meta R$ 95.000,00",
+  }, { status: "Atingida", amount: 95000, dueDate: dateOnly(-20), days: 40 }),
+  sysRecord(53, "stat-sales", "Vendas de dezembro/2026", {
+    campo1: "Dez/2026", campo2: "Meta R$ 120.000,00",
+  }, { status: "Em andamento", amount: 120000, dueDate: dateOnly(10), days: 10 }),
+  sysRecord(54, "stat-sales", "Vendas de janeiro/2027", {
+    campo1: "Jan/2027", campo2: "Meta R$ 110.000,00",
+  }, { status: "Planejado", amount: 110000, dueDate: dateOnly(40), days: 4 }),
+
+  // Estatísticas — compras (Período, Meta)
+  sysRecord(55, "stat-purchases", "Compras de novembro/2026", {
+    campo1: "Nov/2026", campo2: "Meta R$ 60.000,00",
+  }, { status: "Atingida", amount: 60000, dueDate: dateOnly(-20), days: 40 }),
+  sysRecord(56, "stat-purchases", "Compras de dezembro/2026", {
+    campo1: "Dez/2026", campo2: "Meta R$ 75.000,00",
+  }, { status: "Em andamento", amount: 75000, dueDate: dateOnly(10), days: 10 }),
+  sysRecord(57, "stat-purchases", "Compras de janeiro/2027", {
+    campo1: "Jan/2027", campo2: "Meta R$ 68.000,00",
+  }, { status: "Planejado", amount: 68000, dueDate: dateOnly(40), days: 4 }),
+
+  // Estatísticas — comparativo (Período A, Período B)
+  sysRecord(58, "stat-compare", "Comparativo nov/2026 x out/2026", {
+    campo1: "Nov/2026", campo2: "Out/2026",
+  }, { status: "Concluído", amount: 12500, dueDate: dateOnly(-15), days: 35 }),
+  sysRecord(59, "stat-compare", "Comparativo 1º sem/2026 x 1º sem/2025", {
+    campo1: "1º sem/2026", campo2: "1º sem/2025",
+  }, { status: "Concluído", amount: 84000, days: 25 }),
+  sysRecord(60, "stat-compare", "Comparativo dez/2026 x dez/2025", {
+    campo1: "Dez/2026", campo2: "Dez/2025",
+  }, { status: "Em andamento", amount: 18000, dueDate: dateOnly(10), days: 8 }),
+
+  // Estatísticas — crescimento (Período, Meta)
+  sysRecord(61, "stat-growth", "Crescimento anual 2026", {
+    campo1: "2026", campo2: "Meta de crescimento 18%",
+  }, { status: "Em andamento", amount: 18, dueDate: dateOnly(20), days: 15 }),
+  sysRecord(62, "stat-growth", "Crescimento 4º trimestre/2026", {
+    campo1: "Out/2026 a Dez/2026", campo2: "Meta de crescimento 12%",
+  }, { status: "Em andamento", amount: 12, dueDate: dateOnly(10), days: 12 }),
+  sysRecord(63, "stat-growth", "Crescimento projetado 2027", {
+    campo1: "2027", campo2: "Meta de crescimento 25%",
+  }, { status: "Planejado", amount: 25, dueDate: dateOnly(80), days: 5 }),
+
+  // Lembretes (Observações)
+  sysRecord(64, "reminder", "Renegociar contrato de aluguel", {
+    campo1: "Ligar para a imobiliária antes do vencimento do aluguel.",
+  }, { status: "Pendente", dueDate: dateOnly(3), days: 4 }),
+  sysRecord(65, "reminder", "Revisar tabela de preços de papelaria", {
+    campo1: "Atualizar a tabela antes do pregão 032/2026.",
+  }, { status: "Pendente", dueDate: dateOnly(7), days: 6 }),
+  sysRecord(66, "reminder", "Agendar inventário do depósito", {
+    campo1: "Inventário geral no último dia útil do mês.",
+  }, { status: "Agendado", dueDate: dateOnly(10), days: 9 }),
+  // Licitações — cadastro (Órgão, Modalidade, Responsável)
+  sysRecord(67, "tender-registry", "Prefeitura de Goiânia — pregão 045/2026", { campo1: "Prefeitura de Goiânia", campo2: "Pregão eletrônico", campo3: "João Vitor" }, { status: "Em andamento", dueDate: dateOnly(12), amount: 42000, days: 30 }),
+  sysRecord(68, "tender-registry", "Hospital Santa Helena — concorrência 012/2026", { campo1: "Hospital Santa Helena", campo2: "Concorrência", campo3: "Maria Souza" }, { status: "Em andamento", dueDate: dateOnly(25), amount: 87500, days: 22 }),
+  sysRecord(69, "tender-registry", "Secretaria de Educação — pregão 088/2026", { campo1: "Secretaria de Educação", campo2: "Pregão presencial", campo3: "João Vitor" }, { status: "Encerrado", dueDate: dateOnly(-15), amount: 31900, days: 60 }),
+
+  // Editais (Órgão, Número do edital, Objeto)
+  sysRecord(70, "edital", "Edital 045/2026 — material escolar", { campo1: "Prefeitura de Goiânia", campo2: "045/2026", campo3: "Papelaria e material escolar" }, { status: "Publicado", dueDate: dateOnly(9), days: 18 }),
+  sysRecord(71, "edital", "Edital 012/2026 — EPIs", { campo1: "Hospital Santa Helena", campo2: "012/2026", campo3: "Equipamentos de proteção individual" }, { status: "Publicado", dueDate: dateOnly(18), days: 14 }),
+  sysRecord(72, "edital", "Edital 088/2026 — papelaria", { campo1: "Secretaria de Educação", campo2: "088/2026", campo3: "Papelaria e impressos" }, { status: "Encerrado", dueDate: dateOnly(-10), days: 45 }),
+
+  // Empenhos (Órgão, Número do empenho, Descrição)
+  sysRecord(73, "empenho", "Empenho 2026/0001", { campo1: "Prefeitura de Goiânia", campo2: "2026/0001", campo3: "Material escolar" }, { status: "Empenhado", amount: 14800, dueDate: dateOnly(30), days: 20 }),
+  sysRecord(74, "empenho", "Empenho 2026/0002", { campo1: "Hospital Santa Helena", campo2: "2026/0002", campo3: "EPIs e limpeza" }, { status: "Empenhado", amount: 22400, dueDate: dateOnly(35), days: 16 }),
+  sysRecord(75, "empenho", "Empenho 2026/0003", { campo1: "Secretaria de Educação", campo2: "2026/0003", campo3: "Papelaria" }, { status: "Liquidado", amount: 9200, dueDate: dateOnly(-6), days: 40 }),
+
+  // Pré-pedidos (Órgão, Solicitante, Itens previstos)
+  sysRecord(76, "prepedido", "Pré-pedido — Escola Estrela do Cerrado", { campo1: "Escola Estrela do Cerrado", campo2: "Secretaria de compras", campo3: "Papel A4, canetas e cadernos" }, { status: "Pendente", dueDate: dateOnly(5), days: 7 }),
+  sysRecord(77, "prepedido", "Pré-pedido — Clínica Saúde+", { campo1: "Clínica Saúde+", campo2: "Dra. Helena", campo3: "Luvas, álcool e papel toalha" }, { status: "Aprovado", dueDate: dateOnly(11), days: 9 }),
+  sysRecord(78, "prepedido", "Pré-pedido — Hospital Santa Helena", { campo1: "Hospital Santa Helena", campo2: "Setor de suprimentos", campo3: "EPIs e detergente" }, { status: "Pendente", dueDate: dateOnly(-3), days: 12 }),
+
+  // Grupos de produtos (Código do grupo, Descrição, Itens do grupo)
+  sysRecord(79, "product-group", "GR-01 — Papelaria", { campo1: "GR-01", campo2: "Papelaria e impressos", campo3: "Papel A4, caneta, bloco, grampeador" }, { status: "Ativo", days: 90 }),
+  sysRecord(80, "product-group", "GR-02 — Limpeza", { campo1: "GR-02", campo2: "Produtos de limpeza", campo3: "Detergente, álcool 70%, papel toalha" }, { status: "Ativo", days: 85 }),
+  sysRecord(81, "product-group", "GR-03 — EPI", { campo1: "GR-03", campo2: "Equipamentos de proteção", campo3: "Luvas de látex, máscaras" }, { status: "Ativo", days: 80 }),
+
+  // Numerações (Documento, Série, Próximo número)
+  sysRecord(82, "numbering", "Nota fiscal de saída", { campo1: "Nota fiscal", campo2: "Série 1", campo3: "4822" }, { status: "Ativo", days: 120 }),
+  sysRecord(83, "numbering", "Pedido de venda", { campo1: "Pedido", campo2: "Série única", campo3: "1043" }, { status: "Ativo", days: 110 }),
+  sysRecord(84, "numbering", "Orçamento", { campo1: "Orçamento", campo2: "Série única", campo3: "087" }, { status: "Ativo", days: 100 }),
+
+  // Parâmetros (Chave, Valor, Descrição)
+  sysRecord(85, "parameter", "Alerta de estoque baixo", { campo1: "alerta_estoque_baixo", campo2: "true", campo3: "Envia aviso quando o saldo fica abaixo do mínimo." }, { status: "Ativo", days: 150 }),
+  sysRecord(86, "parameter", "Dias para vencimento", { campo1: "dias_aviso_vencimento", campo2: "30", campo3: "Antecipação usada na seção Próximo do vencimento." }, { status: "Ativo", days: 140 }),
+  sysRecord(87, "parameter", "Unidade padrão", { campo1: "unidade_padrao", campo2: "un", campo3: "Unidade sugerida ao cadastrar um produto." }, { status: "Ativo", days: 130 }),
+
+  // Parâmetros NF (Chave, Valor, Descrição)
+  sysRecord(88, "nf-parameter", "CFOP padrão de saída", { campo1: "cfop_saida", campo2: "5403", campo3: "Venda de mercadoria adquirida de terceiros." }, { status: "Ativo", days: 120 }),
+  sysRecord(89, "nf-parameter", "Série da nota fiscal", { campo1: "serie_nf", campo2: "1", campo3: "Série usada nas notas de saída." }, { status: "Ativo", days: 115 }),
+  sysRecord(90, "nf-parameter", "Natureza da operação", { campo1: "natureza_operacao", campo2: "Venda de mercadoria", campo3: "Texto padrão no campo de natureza." }, { status: "Ativo", days: 110 }),
+];
+
 // Notas fiscais de exemplo, vinculadas a entradas reais do histórico.
 type InvoiceSeed = {
   id: string;
@@ -609,9 +1043,9 @@ export function createSeedDatabase(): DemoDb {
     warehouses,
     products,
     movements,
-    customers: [],
-    debts: [],
-    systemRecords: [],
+    customers,
+    debts,
+    systemRecords,
     invoices,
     invoiceItems,
     settings,

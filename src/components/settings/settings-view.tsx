@@ -338,7 +338,7 @@ export function SettingsView() {
     resetDemoDb();
     setResetOpen(false);
     toast.success("Demonstração restaurada com os dados de exemplo.");
-    router.replace("/dashboard");
+    router.replace("/central");
     router.refresh();
   };
 

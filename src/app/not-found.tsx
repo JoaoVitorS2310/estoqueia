@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Compass, Home, LayoutDashboard } from "lucide-react";
+import { Compass, Home, LayoutGrid } from "lucide-react";
 import { LogoMark } from "@/components/brand/logo";
 import { Button } from "@/components/ui/button";
 
@@ -35,8 +35,8 @@ export default function NotFound() {
 
         <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
           <Button asChild>
-            <Link href="/dashboard">
-              <LayoutDashboard className="size-4" /> Ir para o dashboard
+            <Link href="/central">
+              <LayoutGrid className="size-4" /> Ir para a central
             </Link>
           </Button>
           <Button asChild variant="outline">

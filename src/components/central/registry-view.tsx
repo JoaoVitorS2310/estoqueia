@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -15,34 +15,56 @@ import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/input";
 import { useApp, useAppData } from "@/components/providers/app-provider";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import type { SystemRecordInput } from "@/lib/types";
+import type { SystemRecord, SystemRecordInput } from "@/lib/types";
 
 const TITLES: Record<string, { title: string; subtitle: string; fields: string[] }> = {
-  supplier: { title: "Fornecedores", subtitle: "Cadastro de fornecedores", fields: ["Documento", "Contato", "Cidade"] },
-  carrier: { title: "Transportadoras", subtitle: "Transportadoras e entregas", fields: ["Documento", "Contato", "Cidade"] },
-  representative: { title: "Representantes", subtitle: "Representantes comerciais", fields: ["Documento", "Contato", "Região"] },
-  location: { title: "Localidades", subtitle: "Cidades e regiões atendidas", fields: ["UF", "Região"] },
-  salesplan: { title: "Plano de Vendas", subtitle: "Metas e planos comerciais", fields: ["Período", "Responsável", "Observações"] },
-  order: { title: "Pedidos", subtitle: "Pedidos de clientes", fields: ["Cliente", "Valor", "Observações"] },
-  budget: { title: "Orçamentos", subtitle: "Propostas e orçamentos", fields: ["Cliente", "Validade", "Observações"] },
-  tender: { title: "Licitações", subtitle: "Editais, empenhos egrupos", fields: ["Órgão", "Número", "Valor"] },
-  payable: { title: "Contas a Pagar", subtitle: "Despesas e fornecedores", fields: ["Fornecedor", "Descrição"] },
-  receivable: { title: "Contas a Receber", subtitle: "Recebimentos previstos", fields: ["Cliente", "Descrição"] },
-  bank: { title: "Controle Bancário", subtitle: "Contas e movimentações", fields: ["Banco", "Agência/Conta"] },
-  return: { title: "Devolução de Mercadorias", subtitle: "Devoluções de clientes", fields: ["Cliente", "Motivo"] },
-  credit: { title: "Crédito/Débito", subtitle: "Créditos e débitos de clientes", fields: ["Cliente", "Descrição"] },
-  setting: { title: "Parâmetros do Sistema", subtitle: "Configurações operacionais", fields: ["Chave", "Valor"] },
-  holiday: { title: "Feriados", subtitle: "Datas de fechamento", fields: ["Descrição"] },
-  cfop: { title: "CFOP", subtitle: "Códigos fiscais", fields: ["Código", "Descrição"] },
-  "fiscal-book": { title: "Livros Fiscais", subtitle: "Registros fiscais", fields: ["Período", "Descrição"] },
-  "stat-sales": { title: "Estatísticas de Vendas", subtitle: "Indicadores de vendas", fields: ["Período", "Meta"] },
-  "stat-purchases": { title: "Estatísticas de Compras", subtitle: "Indicadores de compras", fields: ["Período", "Meta"] },
-  "stat-compare": { title: "Comparativo", subtitle: "Comparativo de períodos", fields: ["Período A", "Período B"] },
-  "stat-growth": { title: "Crescimento", subtitle: "Evolução do negócio", fields: ["Período", "Meta"] },
-  reminder: { title: "Lembretes", subtitle: "Anotações e tarefas", fields: ["Observações"] },
+  supplier: { title: "Fornecedores", subtitle: "Cadastre quem fornece produtos e serviços, com documento, contato e cidade.", fields: ["Documento", "Contato", "Cidade"] },
+  carrier: { title: "Transportadoras", subtitle: "Transportadoras usadas nas entregas, com documento, contato e cidade.", fields: ["Documento", "Contato", "Cidade"] },
+  representative: { title: "Representantes", subtitle: "Representantes comerciais e a região que cada um atende.", fields: ["Documento", "Contato", "Região"] },
+  location: { title: "Localidades", subtitle: "Cidades e regiões atendidas, com UF e região de atuação.", fields: ["UF", "Região"] },
+  salesplan: { title: "Plano de Vendas", subtitle: "Metas comerciais por período, responsável e observações.", fields: ["Período", "Responsável", "Observações"] },
+  order: { title: "Pedidos", subtitle: "Pedidos de clientes, com valor, situação e observações.", fields: ["Cliente", "Valor do pedido", "Observações"] },
+  budget: { title: "Orçamentos", subtitle: "Propostas enviadas aos clientes, com validade e situação.", fields: ["Cliente", "Validade", "Observações"] },
+  tender: { title: "Painel de Licitações", subtitle: "Visão geral das licitações: órgão, número, objeto e valor.", fields: ["Órgão", "Número", "Objeto"] },
+  "tender-registry": { title: "Cadastro de Licitações", subtitle: "Licitações cadastradas para acompanhamento, com modalidade e responsável.", fields: ["Órgão", "Modalidade", "Responsável"] },
+  edital: { title: "Editais", subtitle: "Editais publicados, com número, objeto e prazo de participação.", fields: ["Órgão", "Número do edital", "Objeto"] },
+  empenho: { title: "Empenhos", subtitle: "Empenhos e valores reservados por órgão e número.", fields: ["Órgão", "Número do empenho", "Descrição"] },
+  prepedido: { title: "Pré-pedidos", subtitle: "Solicitações internas antes da formalização do pedido.", fields: ["Órgão", "Solicitante", "Itens previstos"] },
+  "product-group": { title: "Grupos de Produtos", subtitle: "Agrupamentos de produtos usados em editais e propostas.", fields: ["Código do grupo", "Descrição", "Itens do grupo"] },
+  payable: { title: "Contas a Pagar", subtitle: "Despesas previstas, com fornecedor, descrição, vencimento e valor.", fields: ["Fornecedor", "Descrição"] },
+  receivable: { title: "Contas a Receber", subtitle: "Recebimentos previstos, com cliente, descrição, vencimento e valor.", fields: ["Cliente", "Descrição"] },
+  bank: { title: "Controle Bancário", subtitle: "Contas e movimentações bancárias, com banco, agência e conta.", fields: ["Banco", "Agência/Conta"] },
+  return: { title: "Devolução de Mercadorias", subtitle: "Devoluções de clientes, com motivo e situação.", fields: ["Cliente", "Motivo"] },
+  credit: { title: "Crédito/Débito", subtitle: "Créditos e débitos de clientes, com descrição e valor.", fields: ["Cliente", "Descrição"] },
+  numbering: { title: "Numerações", subtitle: "Sequências de numeração de documentos, com série e próximo número.", fields: ["Documento", "Série", "Próximo número"] },
+  parameter: { title: "Parâmetros do Sistema", subtitle: "Configurações operacionais da empresa, com chave, valor e descrição.", fields: ["Chave", "Valor", "Descrição"] },
+  "nf-parameter": { title: "Parâmetros NF", subtitle: "Configurações de notas fiscais, como CFOP padrão e série.", fields: ["Chave", "Valor", "Descrição"] },
+  holiday: { title: "Feriados", subtitle: "Datas de fechamento e feriados considerados nos prazos.", fields: ["Descrição"] },
+  cfop: { title: "CFOP", subtitle: "Códigos fiscais de operações e prestações, com descrição.", fields: ["Código", "Descrição"] },
+  "fiscal-book": { title: "Livros Fiscais", subtitle: "Registros fiscais por período, com descrição e situação.", fields: ["Período", "Descrição"] },
+  "stat-sales": { title: "Estatísticas de Vendas", subtitle: "Indicadores de vendas por período e meta." , fields: ["Período", "Meta"] },
+  "stat-purchases": { title: "Estatísticas de Compras", subtitle: "Indicadores de compras por período e meta.", fields: ["Período", "Meta"] },
+  "stat-compare": { title: "Comparativo", subtitle: "Comparação de indicadores entre dois períodos.", fields: ["Período A", "Período B"] },
+  "stat-growth": { title: "Crescimento", subtitle: "Evolução do negócio por período e meta.", fields: ["Período", "Meta"] },
+  reminder: { title: "Lembretes", subtitle: "Anotações, tarefas e compromissos com data e situação.", fields: ["Observações"] },
 };
 
 const DEFAULT_KIND = "supplier";
+const FILTERS = [
+  { value: "all", label: "Todos" },
+  { value: "open", label: "Em aberto" },
+  { value: "overdue", label: "Vencidos" },
+  { value: "done", label: "Concluídos" },
+] as const;
+
+function isDone(record: SystemRecord) {
+  const status = (record.status ?? "").toLowerCase();
+  return /conclu|finaliz|pago|quitado|entregue/.test(status);
+}
+
+function isOverdue(record: SystemRecord) {
+  return !!record.dueDate && record.dueDate < new Date().toISOString().slice(0, 10) && !isDone(record);
+}
 
 export function RegistryView({ initialKind }: { initialKind?: string }) {
   const router = useRouter();
@@ -52,9 +74,40 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [query, setQuery] = useState("");
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]["value"]>("all");
   const [form, setForm] = useState({ title: "", status: "", dueDate: "", amount: "", extra: ["", "", ""] as string[] });
   const meta = TITLES[kind] ?? TITLES[DEFAULT_KIND];
-  const records = useMemo(() => data.systemRecords.filter((item) => item.kind === kind), [data.systemRecords, kind]);
+
+  const records = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return data.systemRecords
+      .filter((item) => item.kind === kind)
+      .filter((item) => {
+        if (filter === "open") return !isDone(item);
+        if (filter === "overdue") return isOverdue(item);
+        if (filter === "done") return isDone(item);
+        return true;
+      })
+      .filter((item) => !term || item.title.toLowerCase().includes(term) || Object.values(item.data).some((value) => String(value ?? "").toLowerCase().includes(term)))
+      .sort((a, b) => {
+        if (a.dueDate && b.dueDate) return a.dueDate.localeCompare(b.dueDate);
+        if (a.dueDate) return -1;
+        if (b.dueDate) return 1;
+        return b.createdAt.localeCompare(a.createdAt);
+      });
+  }, [data.systemRecords, kind, query, filter]);
+
+  const allKindRecords = useMemo(() => data.systemRecords.filter((item) => item.kind === kind), [data.systemRecords, kind]);
+  const openCount = allKindRecords.filter((item) => !isDone(item)).length;
+  const overdueCount = allKindRecords.filter(isOverdue).length;
+
+  const changeKind = (next: string) => {
+    setKind(next);
+    setQuery("");
+    setFilter("all");
+    router.replace(`/central/registros?tipo=${next}`);
+  };
 
   const openNew = () => {
     setEditing(null);
@@ -63,7 +116,7 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
   };
 
   const openEdit = (id: string) => {
-    const record = records.find((item) => item.id === id);
+    const record = allKindRecords.find((item) => item.id === id);
     if (!record) return;
     setEditing(id);
     setForm({
@@ -71,7 +124,7 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
       status: record.status ?? "",
       dueDate: record.dueDate ?? "",
       amount: record.amount ? String(record.amount) : "",
-      extra: meta.fields.map((field, index) => String(record.data[`campo${index + 1}`] ?? "")),
+      extra: meta.fields.map((_field, index) => String(record.data[`campo${index + 1}`] ?? "")),
     });
     setOpen(true);
   };
@@ -86,7 +139,7 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
         status: form.status || null,
         dueDate: form.dueDate || null,
         amount: form.amount ? Number(form.amount) : null,
-        data: Object.fromEntries(meta.fields.map((field, index) => [`campo${index + 1}`, form.extra[index] || null])),
+        data: Object.fromEntries(meta.fields.map((_field, index) => [`campo${index + 1}`, form.extra[index] || null])),
       };
       if (editing) await client.saveSystemRecord({ ...payload, id: editing });
       else await client.saveSystemRecord(payload);
@@ -103,14 +156,39 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
       <PageHeader eyebrow="Central operacional" title={meta.title} description={meta.subtitle} backHref="/central"
         actions={<Button size="sm" onClick={openNew}><Plus className="size-3.5" /> Novo registro</Button>} />
 
-      <Select value={kind} onChange={(event) => { setKind(event.target.value); router.replace(`/central/registros?tipo=${event.target.value}`); }} aria-label="Tipo de registro" className="max-w-xs">
-        {Object.entries(TITLES).map(([key, value]) => <option key={key} value={key}>{value.title}</option>)}
-      </Select>
+      <div className="grid gap-2.5 sm:grid-cols-3">
+        {[
+          { label: "Total", value: allKindRecords.length, hint: "registros nesta atividade" },
+          { label: "Em aberto", value: openCount, hint: "aguardando conclusão" },
+          { label: "Vencidos", value: overdueCount, hint: "prazo expirado" },
+        ].map((item) => (
+          <Card key={item.label}>
+            <CardContent className="p-4">
+              <p className="text-[10px] font-extrabold uppercase tracking-wide text-muted-foreground">{item.label}</p>
+              <p className="num mt-1 text-2xl font-extrabold text-ink">{item.value}</p>
+              <p className="text-[10.5px] text-muted-foreground">{item.hint}</p>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
+
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <Select value={kind} onChange={(event) => changeKind(event.target.value)} aria-label="Tipo de registro" className="w-full sm:max-w-xs">
+          {Object.entries(TITLES).map(([key, value]) => <option key={key} value={key}>{value.title}</option>)}
+        </Select>
+        <div className="relative flex-1">
+          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
+          <Input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar nesta atividade" aria-label="Buscar registros" className="pl-9" />
+        </div>
+        <Select value={filter} onChange={(event) => setFilter(event.target.value as (typeof FILTERS)[number]["value"])} aria-label="Filtrar por situação" className="w-full sm:w-44">
+          {FILTERS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+        </Select>
+      </div>
 
       {records.length ? (
         <div className="grid gap-3 md:grid-cols-2">
           {records.map((record) => (
-            <Card key={record.id}>
+            <Card key={record.id} className={isOverdue(record) ? "border-[#e8b7a8]" : undefined}>
               <CardContent className="flex flex-col gap-2 p-4 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
                   <p className="text-[13px] font-bold text-ink">{record.title}</p>
@@ -118,8 +196,8 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
                     <p key={field} className="text-[11px] text-muted-foreground">{field}: {String(record.data[`campo${fieldIndex + 1}`])}</p>
                   ) : null)}
                   <div className="mt-1.5 flex flex-wrap gap-2">
-                    {record.status ? <Badge variant="brand">{record.status}</Badge> : null}
-                    {record.dueDate ? <span className="text-[10px] text-muted-foreground">Vence {formatDate(record.dueDate)}</span> : null}
+                    {record.status ? <Badge variant={isDone(record) ? "lime" : "brand"}>{record.status}</Badge> : null}
+                    {record.dueDate ? <span className="text-[10px] text-muted-foreground">{isOverdue(record) ? "Venceu em" : "Vence"} {formatDate(record.dueDate)}</span> : null}
                     {record.amount ? <span className="num text-[11px] font-bold text-ink">{formatCurrency(record.amount)}</span> : null}
                   </div>
                 </div>
@@ -133,8 +211,8 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
         </div>
       ) : (
         <div className="rounded-xl border border-dashed border-line p-8 text-center">
-          <p className="text-[13px] font-bold text-ink">Nenhum registro em {meta.title}</p>
-          <p className="mt-1 text-[11.5px] text-muted-foreground">Cadastre o primeiro registro desta área.</p>
+          <p className="text-[13px] font-bold text-ink">{query || filter !== "all" ? "Nenhum registro com esses filtros" : `Nenhum registro em ${meta.title}`}</p>
+          <p className="mt-1 text-[11.5px] text-muted-foreground">{query || filter !== "all" ? "Ajuste a busca ou o filtro para ver mais resultados." : "Cadastre o primeiro registro desta área."}</p>
           <Button size="sm" className="mt-3" onClick={openNew}><Plus className="size-3.5" /> Novo registro</Button>
         </div>
       )}

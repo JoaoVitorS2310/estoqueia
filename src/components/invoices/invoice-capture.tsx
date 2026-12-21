@@ -1271,7 +1271,7 @@ export function InvoiceCapture() {
               <Camera className="size-4" /> Fotografar outra nota
             </Button>
             <Button asChild variant="ghost">
-              <Link href="/dashboard">Voltar ao dashboard</Link>
+              <Link href="/central">Voltar à central</Link>
             </Button>
           </div>
         </div>

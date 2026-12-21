@@ -33,7 +33,7 @@ export function StartDemoButton({
       onClick={() => {
         setLoading(true);
         startDemoSession();
-        router.push("/dashboard");
+        router.push("/central");
       }}
     >
       {!loading ? <PlayCircle className="size-4" /> : null}

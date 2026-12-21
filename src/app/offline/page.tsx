@@ -33,7 +33,7 @@ export default function OfflinePage() {
         </p>
 
         <div className="mt-6 flex flex-col justify-center gap-2 sm:flex-row">
-          <a href="/dashboard" className={cn(buttonVariants(), "w-full sm:w-auto")}>
+          <a href="/central" className={cn(buttonVariants(), "w-full sm:w-auto")}>
             <RefreshCw className="size-4" /> Tentar novamente
           </a>
           <a
