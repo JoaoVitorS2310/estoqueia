@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRightLeft, CheckCircle2, Plus, ReceiptText, Search, Trash2 } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, FileText, Gavel, Plus, ReceiptText, Search, Trash2, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -57,13 +57,17 @@ const FILTERS = [
   { value: "done", label: "Concluídos" },
 ] as const;
 
-type BusinessAction = "confirm-order" | "convert-budget" | "pay" | "receive";
+type BusinessAction = "confirm-order" | "convert-budget" | "pay" | "receive" | "open-panel" | "publish" | "use-empenho";
 
 const ACTIONS: Record<string, { label: string; type: BusinessAction; icon: React.ComponentType<{ className?: string }>; done: RegExp }> = {
   order: { label: "Faturar e baixar estoque", type: "confirm-order", icon: ReceiptText, done: /faturado|concluíd/i },
   budget: { label: "Converter em pedido", type: "convert-budget", icon: ArrowRightLeft, done: /convertid/i },
   payable: { label: "Pagar", type: "pay", icon: CheckCircle2, done: /pago|quitad/i },
   receivable: { label: "Receber", type: "receive", icon: CheckCircle2, done: /recebido|quitad|pago/i },
+  tender: { label: "Ver painel", type: "open-panel", icon: Gavel, done: /^$/ },
+  edital: { label: "Publicar edital", type: "publish", icon: FileText, done: /publicad/i },
+  empenho: { label: "Registrar uso", type: "use-empenho", icon: Wallet, done: /liquidado|usado total/i },
+  prepedido: { label: "Converter em pedido", type: "convert-budget", icon: ArrowRightLeft, done: /convertid/i },
 };
 
 function isDone(record: SystemRecord) {
@@ -73,6 +77,11 @@ function isDone(record: SystemRecord) {
 
 function isOverdue(record: SystemRecord) {
   return !!record.dueDate && record.dueDate < new Date().toISOString().slice(0, 10) && !isDone(record);
+}
+
+function safeExternalUrl(value: unknown) {
+  const text = String(value ?? "").trim();
+  return /^https?:\/\//i.test(text) ? text : null;
 }
 
 export function RegistryView({ initialKind }: { initialKind?: string }) {
@@ -86,11 +95,12 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["value"]>("all");
-  const [form, setForm] = useState({ title: "", status: "", dueDate: "", amount: "", extra: ["", "", ""] as string[] });
+  const [form, setForm] = useState({ title: "", status: "", dueDate: "", amount: "", extra: ["", "", "", ""] as string[] });
   const [action, setAction] = useState<{ type: BusinessAction; record: SystemRecord } | null>(null);
   const [actionProduct, setActionProduct] = useState("");
   const [actionQuantity, setActionQuantity] = useState("1");
   const [actionDebt, setActionDebt] = useState("");
+  const [actionAmount, setActionAmount] = useState("");
   const [acting, setActing] = useState(false);
   const meta = TITLES[kind] ?? TITLES[DEFAULT_KIND];
   const actionMeta = action ? ACTIONS[action.record.kind] : undefined;
@@ -127,7 +137,7 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
 
   const openNew = () => {
     setEditing(null);
-    setForm({ title: "", status: "", dueDate: "", amount: "", extra: ["", "", ""] });
+    setForm({ title: "", status: "", dueDate: "", amount: "", extra: ["", "", "", ""] });
     setOpen(true);
   };
 
@@ -140,7 +150,7 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
       status: record.status ?? "",
       dueDate: record.dueDate ?? "",
       amount: record.amount ? String(record.amount) : "",
-      extra: meta.fields.map((_field, index) => String(record.data[`campo${index + 1}`] ?? "")),
+      extra: [...meta.fields.map((_field, index) => String(record.data[`campo${index + 1}`] ?? "")), String(record.data.link ?? "")],
     });
     setOpen(true);
   };
@@ -155,7 +165,10 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
         status: form.status || null,
         dueDate: form.dueDate || null,
         amount: form.amount ? Number(form.amount) : null,
-        data: Object.fromEntries(meta.fields.map((_field, index) => [`campo${index + 1}`, form.extra[index] || null])),
+        data: {
+          ...Object.fromEntries(meta.fields.map((_field, index) => [`campo${index + 1}`, form.extra[index] || null])),
+          ...(kind === "edital" ? { link: form.extra[3] || null } : {}),
+        },
       };
       if (editing) await client.saveSystemRecord({ ...payload, id: editing });
       else await client.saveSystemRecord(payload);
@@ -225,7 +238,7 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
           dueDate: record.dueDate ?? null,
         });
         await updateRecord(record, { status: "Convertido", data: { convertidoEm: new Date().toISOString().slice(0, 10) } });
-        toast.success("Orçamento convertido em pedido.");
+        toast.success("Registro convertido em pedido.");
       } else if (type === "pay") {
         await updateRecord(record, { status: "Pago", data: { pagoEm: new Date().toISOString().slice(0, 10) } });
         toast.success("Conta marcada como paga.");
@@ -236,12 +249,32 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
           data: { recebidoEm: new Date().toISOString().slice(0, 10), debtId: actionDebt || null },
         });
         toast.success(actionDebt ? "Recebimento registrado e fiado quitado." : "Recebimento registrado.");
+      } else if (type === "open-panel") {
+        setAction(null);
+        router.push("/central/licitacoes");
+        return;
+      } else if (type === "publish") {
+        await updateRecord(record, { status: "Publicado", data: { publicadoEm: new Date().toISOString().slice(0, 10) } });
+        toast.success("Edital marcado como publicado.");
+      } else if (type === "use-empenho") {
+        const used = Number(actionAmount);
+        const saldo = Number(record.data.saldo ?? record.amount ?? 0);
+        if (!Number.isFinite(used) || used <= 0 || used > saldo) {
+          toast.error("Informe um valor válido dentro do saldo disponível.");
+          return;
+        }
+        await updateRecord(record, {
+          status: saldo - used <= 0 ? "Liquidado" : "Empenhado",
+          data: { saldo: saldo - used, usado: Number(record.data.usado ?? 0) + used },
+        });
+        toast.success(`Uso de ${formatCurrency(used)} registrado no empenho.`);
       }
       await refresh();
       setAction(null);
       setActionProduct("");
       setActionQuantity("1");
       setActionDebt("");
+      setActionAmount("");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Não foi possível concluir a ação.");
     } finally {
@@ -301,6 +334,14 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
                   {meta.fields.map((field, fieldIndex) => record.data[`campo${fieldIndex + 1}`] ? (
                     <p key={field} className="text-[11px] text-muted-foreground">{field}: {String(record.data[`campo${fieldIndex + 1}`])}</p>
                   ) : null)}
+                  {kind === "empenho" && record.data.saldo !== undefined ? (
+                    <p className="mt-1 text-[11px] font-bold text-brand-700">Saldo disponível: {formatCurrency(Number(record.data.saldo))}</p>
+                  ) : null}
+                  {safeExternalUrl(record.data.link) ? (
+                    <a href={safeExternalUrl(record.data.link)!} target="_blank" rel="noreferrer" className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-brand-700 hover:underline">
+                      <FileText className="size-3" /> Abrir edital
+                    </a>
+                  ) : null}
                   <div className="mt-1.5 flex flex-wrap gap-2">
                     {record.status ? <Badge variant={isDone(record) ? "lime" : "brand"}>{record.status}</Badge> : null}
                     {record.dueDate ? <span className="text-[10px] text-muted-foreground">{isOverdue(record) ? "Venceu em" : "Vence"} {formatDate(record.dueDate)}</span> : null}
@@ -309,7 +350,14 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
                 </div>
                 <div className="flex shrink-0 flex-wrap gap-1">
                   {ACTIONS[kind] && !ACTIONS[kind].done.test(record.status ?? "") ? (
-                    <Button size="sm" onClick={() => { setAction({ type: ACTIONS[kind].type, record }); setActionProduct(""); setActionQuantity("1"); setActionDebt(""); }}>
+                    <Button size="sm" onClick={() => {
+                    if (ACTIONS[kind].type === "open-panel") { router.push("/central/licitacoes"); return; }
+                    setAction({ type: ACTIONS[kind].type, record });
+                    setActionProduct("");
+                    setActionQuantity("1");
+                    setActionDebt("");
+                    setActionAmount("");
+                  }}>
                       {ACTIONS[kind].label}
                     </Button>
                   ) : null}
@@ -336,6 +384,12 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
             {meta.fields.map((field, index) => (
               <div key={field} className="space-y-1.5"><Label htmlFor={`reg-extra-${index}`}>{field}</Label>{index === 2 && field === "Observações" ? <Textarea id={`reg-extra-${index}`} value={form.extra[index]} onChange={(e) => setForm({ ...form, extra: form.extra.map((v, i) => i === index ? e.target.value : v) })} /> : <Input id={`reg-extra-${index}`} value={form.extra[index]} onChange={(e) => setForm({ ...form, extra: form.extra.map((v, i) => i === index ? e.target.value : v) })} />}</div>
             ))}
+            {kind === "edital" ? (
+              <div className="space-y-1.5">
+                <Label htmlFor="reg-link" optional>Link do edital</Label>
+                <Input id="reg-link" value={form.extra[3]} onChange={(e) => setForm({ ...form, extra: form.extra.map((v, i) => i === 3 ? e.target.value : v) })} placeholder="https://..." inputMode="url" />
+              </div>
+            ) : null}
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1.5"><Label htmlFor="reg-status" optional>Situação</Label><Input id="reg-status" value={form.status} onChange={(e) => setForm({ ...form, status: e.target.value })} placeholder="Ativo / Pendente" /></div>
               <div className="space-y-1.5"><Label htmlFor="reg-date" optional>Vencimento</Label><Input id="reg-date" type="date" value={form.dueDate} onChange={(e) => setForm({ ...form, dueDate: e.target.value })} /></div>
@@ -388,7 +442,17 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
               </>
             ) : null}
 
-            {action && action.type !== "confirm-order" && action.type !== "receive" ? (
+            {action?.type === "use-empenho" ? (
+              <>
+                <p className="text-[12px] leading-relaxed text-muted-foreground">Informe o valor utilizado. Saldo disponível: {formatCurrency(Number(action.record.data.saldo ?? action.record.amount ?? 0))}.</p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="action-amount">Valor do uso *</Label>
+                  <Input id="action-amount" value={actionAmount} onChange={(event) => setActionAmount(event.target.value)} inputMode="decimal" />
+                </div>
+              </>
+            ) : null}
+
+            {action && action.type !== "confirm-order" && action.type !== "receive" && action.type !== "use-empenho" && action.type !== "open-panel" ? (
               <p className="text-[12px] leading-relaxed text-muted-foreground">
                 {action.type === "convert-budget"
                   ? "Cria um novo pedido com os dados deste orçamento e marca o original como convertido."

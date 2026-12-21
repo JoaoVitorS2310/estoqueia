@@ -33,7 +33,7 @@ export const HUB_MODULES: HubModule[] = [
   {
     key: "licitacoes", title: "Licitações", subtitle: "Editais, empenhos e pregões", icon: "gavel", tone: "blue",
     items: [
-      { label: "Painel de controle", kind: "tender" },
+      { label: "Painel de controle", href: "/central/licitacoes" },
       { label: "Cadastro de licitações", kind: "tender-registry" },
       { label: "Editais", kind: "edital" },
       { label: "Empenhos", kind: "empenho" },
