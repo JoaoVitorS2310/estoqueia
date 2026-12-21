@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Plus, Search, Trash2 } from "lucide-react";
+import { ArrowRightLeft, CheckCircle2, Plus, ReceiptText, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/app/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -14,7 +14,7 @@ import { Label } from "@/components/ui/label";
 import { Select } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/input";
 import { useApp, useAppData } from "@/components/providers/app-provider";
-import { formatCurrency, formatDate } from "@/lib/utils";
+import { formatCurrency, formatDate, formatNumber } from "@/lib/utils";
 import type { SystemRecord, SystemRecordInput } from "@/lib/types";
 
 const TITLES: Record<string, { title: string; subtitle: string; fields: string[] }> = {
@@ -57,6 +57,15 @@ const FILTERS = [
   { value: "done", label: "Concluídos" },
 ] as const;
 
+type BusinessAction = "confirm-order" | "convert-budget" | "pay" | "receive";
+
+const ACTIONS: Record<string, { label: string; type: BusinessAction; icon: React.ComponentType<{ className?: string }>; done: RegExp }> = {
+  order: { label: "Faturar e baixar estoque", type: "confirm-order", icon: ReceiptText, done: /faturado|concluíd/i },
+  budget: { label: "Converter em pedido", type: "convert-budget", icon: ArrowRightLeft, done: /convertid/i },
+  payable: { label: "Pagar", type: "pay", icon: CheckCircle2, done: /pago|quitad/i },
+  receivable: { label: "Receber", type: "receive", icon: CheckCircle2, done: /recebido|quitad|pago/i },
+};
+
 function isDone(record: SystemRecord) {
   const status = (record.status ?? "").toLowerCase();
   return /conclu|finaliz|pago|quitado|entregue/.test(status);
@@ -78,7 +87,13 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<(typeof FILTERS)[number]["value"]>("all");
   const [form, setForm] = useState({ title: "", status: "", dueDate: "", amount: "", extra: ["", "", ""] as string[] });
+  const [action, setAction] = useState<{ type: BusinessAction; record: SystemRecord } | null>(null);
+  const [actionProduct, setActionProduct] = useState("");
+  const [actionQuantity, setActionQuantity] = useState("1");
+  const [actionDebt, setActionDebt] = useState("");
+  const [acting, setActing] = useState(false);
   const meta = TITLES[kind] ?? TITLES[DEFAULT_KIND];
+  const actionMeta = action ? ACTIONS[action.record.kind] : undefined;
 
   const records = useMemo(() => {
     const term = query.trim().toLowerCase();
@@ -152,6 +167,88 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
     } finally { setSaving(false); }
   };
 
+  const updateRecord = (record: SystemRecord, patch: { status?: string; data?: Record<string, string | number | boolean | null> }) =>
+    client.saveSystemRecord({
+      id: record.id,
+      kind: record.kind,
+      title: record.title,
+      data: { ...record.data, ...patch.data },
+      status: patch.status ?? record.status,
+      dueDate: record.dueDate,
+      amount: record.amount,
+    });
+
+  const runAction = async () => {
+    if (!action) return;
+    const { type, record } = action;
+    setActing(true);
+    try {
+      if (type === "confirm-order") {
+        const product = data.products.find((item) => item.id === actionProduct);
+        const quantity = Number(actionQuantity);
+        if (!product || !Number.isFinite(quantity) || quantity <= 0) {
+          toast.error("Escolha um produto e informe uma quantidade maior que zero.");
+          return;
+        }
+        const customer = data.customers.find((item) => item.name === String(record.data.campo1 ?? ""));
+        await client.createMovement({
+          productId: product.id,
+          type: "saida",
+          quantity,
+          reason: `Baixa do ${record.title}`,
+          customerId: customer?.id ?? null,
+          unitCost: product.cost,
+        });
+        await updateRecord(record, {
+          status: "Faturado",
+          data: {
+            produtoId: product.id,
+            quantidadeBaixada: quantity,
+            clienteId: customer?.id ?? null,
+            faturadoEm: new Date().toISOString().slice(0, 10),
+          },
+        });
+        toast.success(`Pedido faturado. ${quantity} ${product.unit} baixados do estoque.`);
+      } else if (type === "convert-budget") {
+        const customer = String(record.data.campo1 ?? "Cliente não informado");
+        const sequence = String(Date.now()).slice(-4);
+        await client.saveSystemRecord({
+          kind: "order",
+          title: `Pedido #${sequence} — ${customer}`,
+          data: {
+            campo1: customer,
+            campo2: formatCurrency(record.amount ?? 0),
+            campo3: `Convertido de ${record.title}`,
+          },
+          status: "Em preparo",
+          amount: record.amount ?? null,
+          dueDate: record.dueDate ?? null,
+        });
+        await updateRecord(record, { status: "Convertido", data: { convertidoEm: new Date().toISOString().slice(0, 10) } });
+        toast.success("Orçamento convertido em pedido.");
+      } else if (type === "pay") {
+        await updateRecord(record, { status: "Pago", data: { pagoEm: new Date().toISOString().slice(0, 10) } });
+        toast.success("Conta marcada como paga.");
+      } else if (type === "receive") {
+        if (actionDebt) await client.markDebtPaid(actionDebt, true);
+        await updateRecord(record, {
+          status: "Recebido",
+          data: { recebidoEm: new Date().toISOString().slice(0, 10), debtId: actionDebt || null },
+        });
+        toast.success(actionDebt ? "Recebimento registrado e fiado quitado." : "Recebimento registrado.");
+      }
+      await refresh();
+      setAction(null);
+      setActionProduct("");
+      setActionQuantity("1");
+      setActionDebt("");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Não foi possível concluir a ação.");
+    } finally {
+      setActing(false);
+    }
+  };
+
   return (
     <div className="space-y-5">
       <PageHeader eyebrow="Central operacional" title={meta.title} description={meta.subtitle} backHref="/central"
@@ -210,7 +307,12 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
                     {record.amount ? <span className="num text-[11px] font-bold text-ink">{formatCurrency(record.amount)}</span> : null}
                   </div>
                 </div>
-                <div className="flex shrink-0 gap-1">
+                <div className="flex shrink-0 flex-wrap gap-1">
+                  {ACTIONS[kind] && !ACTIONS[kind].done.test(record.status ?? "") ? (
+                    <Button size="sm" onClick={() => { setAction({ type: ACTIONS[kind].type, record }); setActionProduct(""); setActionQuantity("1"); setActionDebt(""); }}>
+                      {ACTIONS[kind].label}
+                    </Button>
+                  ) : null}
                   <Button variant="ghost" size="sm" onClick={() => openEdit(record.id)}>Editar</Button>
                   <Button variant="ghost" size="icon-sm" aria-label={`Excluir ${record.title}`} onClick={() => void client.deleteSystemRecord(record.id).then(() => refresh())}><Trash2 className="size-3.5" /></Button>
                 </div>
@@ -241,6 +343,63 @@ export function RegistryView({ initialKind }: { initialKind?: string }) {
             </div>
           </DialogBody>
           <DialogFooter><Button variant="outline" onClick={() => setOpen(false)}>Cancelar</Button><Button onClick={() => void save()} loading={saving}>Salvar</Button></DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!action} onOpenChange={(value) => { if (!value) setAction(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{actionMeta?.label ?? "Confirmar ação"}</DialogTitle>
+            <DialogDescription>{action?.record.title}</DialogDescription>
+          </DialogHeader>
+          <DialogBody className="space-y-3">
+            {action?.type === "confirm-order" ? (
+              <>
+                <p className="text-[12px] leading-relaxed text-muted-foreground">Escolha o produto e a quantidade. Uma saída será registrada no estoque e o pedido será faturado.</p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="action-product">Produto *</Label>
+                  <Select value={actionProduct} onChange={(event) => setActionProduct(event.target.value)} aria-label="Produto da baixa">
+                    <option value="">Selecione um produto</option>
+                    {data.products.map((product) => (
+                      <option key={product.id} value={product.id}>{product.name} — {formatNumber(product.stock)} {product.unit} em estoque</option>
+                    ))}
+                  </Select>
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="action-qty">Quantidade *</Label>
+                  <Input id="action-qty" value={actionQuantity} onChange={(event) => setActionQuantity(event.target.value)} inputMode="decimal" />
+                </div>
+                {action.record.data.campo1 ? <p className="text-[11.5px] text-muted-foreground">Cliente: {String(action.record.data.campo1)}</p> : null}
+              </>
+            ) : null}
+
+            {action?.type === "receive" ? (
+              <>
+                <p className="text-[12px] leading-relaxed text-muted-foreground">Opcional: vincule um fiado em aberto para quitá-lo junto com o recebimento.</p>
+                <div className="space-y-1.5">
+                  <Label htmlFor="action-debt" optional>Fiado</Label>
+                  <Select value={actionDebt} onChange={(event) => setActionDebt(event.target.value)} aria-label="Fiado a quitar">
+                    <option value="">Nenhum fiado</option>
+                    {data.debts.filter((debt) => debt.status !== "paid").map((debt) => (
+                      <option key={debt.id} value={debt.id}>{debt.customerName} — {formatCurrency(debt.amount)}</option>
+                    ))}
+                  </Select>
+                </div>
+              </>
+            ) : null}
+
+            {action && action.type !== "confirm-order" && action.type !== "receive" ? (
+              <p className="text-[12px] leading-relaxed text-muted-foreground">
+                {action.type === "convert-budget"
+                  ? "Cria um novo pedido com os dados deste orçamento e marca o original como convertido."
+                  : "Marca esta conta como paga e registra a data."}
+              </p>
+            ) : null}
+          </DialogBody>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setAction(null)}>Cancelar</Button>
+            <Button onClick={() => void runAction()} loading={acting}>Confirmar</Button>
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </div>
